@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vinted deal finder</title>
+<meta name="claude:search" content="A personal deal finder for Vinted listings. You describe what you are hunting in plain words, paste listings grabbed from Vinted, and Claude scores each one against estimated market value with a short reason and red flags. It also suggests undervalued finds to search for. Works like a smart saved-search and price checker.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f2f2f2);--mute:light-dark(#5d5d5d,#a4a4a4);--line:light-dark(#e3e3e3,#262626);--mint:#b8f5d0;--mintink:light-dark(#0b0b0b,#b8f5d0);--card:light-dark(#fafafa,#141414);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+header{background:var(--mint);color:#0b0b0b}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.top{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end;justify-content:space-between;padding:32px 0 20px}
+h1{font-size:clamp(34px,6vw,52px)}
+.top p{margin:8px 0 0;max-width:56ch}
+.stats{display:flex;gap:28px}
+.stat b{display:block;font:700 clamp(28px,4vw,40px)/1 "Space Grotesk",sans-serif}
+.stat span{font-size:13px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;font:600 16px Inter,sans-serif;color:#0b0b0b;cursor:pointer;min-height:44px}
+nav button[aria-selected=true]{border-color:#0b0b0b}
+main.wrap{padding-top:28px;padding-bottom:60px}
+section[hidden]{display:none}
+button.b,.b{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 18px;border-radius:12px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:600 15px Inter,sans-serif;cursor:pointer;text-decoration:none}
+.b.alt{background:transparent;color:var(--ink)}
+.b.sm{min-height:36px;padding:0 12px;font-size:14px}
+.b:disabled{opacity:.45;cursor:default}
+button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2f9e62;outline-offset:2px}
+textarea,input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+textarea{min-height:90px;resize:vertical}
+label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{border:2px solid var(--ink);border-radius:16px;padding:20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mute{color:var(--mute);font-size:14px}
+.hunt{border-top:1px solid var(--line);padding:18px 0}
+.hunt h3{font-size:22px}
+.hunt ul{margin:8px 0;padding-left:20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);text-decoration:none;background:var(--card)}
+a.chip:hover{border-color:var(--ink)}
+.v{font:700 12px Inter;padding:4px 9px;border-radius:999px;white-space:nowrap;border:1px solid var(--line)}
+.v.steal{background:var(--mint);color:#0b0b0b;border-color:#0b0b0b}.v.good{background:light-dark(#e6fbef,#123522);border-color:#2f9e62}
+.v.overpriced,.v.nomatch{color:var(--mute)}
+.deal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;padding:16px 0;border-top:1px solid var(--line)}
+.deal .t{font-weight:600;text-decoration:none}.deal .t:hover{text-decoration:underline}
+.deal .why{grid-column:1/-1;font-size:15px}
+.price{text-align:right;white-space:nowrap}
+.price b{font:700 22px "Space Grotesk",sans-serif;display:block}
+.pct{font-weight:700;color:#1d7a47}:root[data-theme=dark] .pct{color:var(--mint)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pct{color:var(--mint)}}
+.flag{color:var(--bad);font-size:13px;font-weight:600}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:#2f9e62}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:18px 0 6px}
+.toolbar>div{flex:1 1 160px}
+.empty{padding:28px;border:2px dashed var(--line);border-radius:16px;text-align:center;color:var(--mute)}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;position:relative;padding:0 0 14px 44px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:30px;height:30px;border-radius:50%;background:var(--mint);color:#0b0b0b;font:700 15px/30px "Space Grotesk";text-align:center}
+.bm{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;background:var(--mint);color:#0b0b0b;border:2px dashed #0b0b0b;font-weight:700;text-decoration:none;cursor:grab}
+#status{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;display:none;z-index:9}
+.pick{padding:16px 0;border-top:1px solid var(--line)}
+.pick h3{font-size:19px}
+.mt{margin-top:18px}
+</style></head><body>
+<header><div class="wrap">
+<div class="top"><div><h1>Deal finder</h1><p>Describe what you want. Grab listings from Vinted. Claude prices each one and tells you what's actually a steal.</p></div>
+<div class="stats"><div class="stat"><b id="sH">0</b><span>hunts</span></div><div class="stat"><b id="sL">0</b><span>listings</span></div><div class="stat"><b id="sS">0</b><span>steals</span></div></div></div>
+<nav role="tablist"><button role="tab" data-t="hunts" aria-selected="true">Hunts</button><button role="tab" data-t="deals">Deals</button><button role="tab" data-t="picks">Picks</button><button role="tab" data-t="setup">Setup</button></nav>
+</div></header>
+<main class="wrap">
+
+<section id="hunts">
+<div class="grid">
+<div>
+<div class="panel">
+<label for="hText">What are you hunting?</label>
+<textarea id="hText" placeholder="My phone is a Pixel 6. Find phones that are clearly better, priced under market."></textarea>
+<div class="row mt"><button class="b" id="hAdd">Create hunt</button><span class="mute" id="hMsg">Claude turns this into searches and judging rules.</span></div>
+<div class="chips mt" id="hEx"></div>
+</div>
+</div>
+<div><h2 style="font-size:28px">Your hunts</h2><div id="hList"></div></div>
+</div>
+</section>
+
+<section id="deals" hidden>
+<div class="panel">
+<label for="imp">Paste listings from the Grab button</label>
+<textarea id="imp" placeholder="Click Grab on a Vinted search page, press Copy, then paste here."></textarea>
+<div class="row mt"><select id="impHunt" style="width:auto;flex:1 1 200px" aria-label="Hunt to file these under"></select><button class="b" id="impGo">Import and score</button></div>
+</div>
+<div class="toolbar">
+<div><label for="fHunt">Hunt</label><select id="fHunt"></select></div>
+<div><label for="fSort">Sort</label><select id="fSort"><option value="pct">Biggest discount</option><option value="match">Best match</option><option value="price">Lowest price</option><option value="new">Newest grabbed</option></select></div>
+<div><label for="fMin">Show</label><select id="fMin"><option value="good">Steals and good deals</option><option value="fair">Everything that matches</option><option value="all">All listings</option></select></div>
+<div><label for="fQ">Search</label><input id="fQ" type="search" placeholder="Filter titles"></div>
+</div>
+<div class="row" id="unscored"></div>
+<div id="dList"></div>
+</section>
+
+<section id="picks" hidden>
+<div class="grid">
+<div>
+<h2 style="font-size:28px">Claude's ideas</h2>
+<p class="mute">Sleepers, misspelled listings and undervalued makers worth searching for, based on your hunts.</p>
+<div class="row"><button class="b" id="pGo">Suggest finds</button><label class="row" style="font-weight:500;margin:0" id="wsWrap" hidden><input type="checkbox" id="ws" style="width:22px;height:22px"> Check current prices on the web</label></div>
+<div id="pList"></div><div id="pSrc" class="mute"></div>
+</div>
+<div><h2 style="font-size:28px">Best deals so far</h2><p class="mute">Top steals across every hunt.</p><div id="best"></div></div>
+</div>
+</section>
+
+<section id="setup" hidden>
+<div class="grid">
+<div class="panel">
+<h2 style="font-size:28px">Add the Grab button</h2>
+<ol class="steps mt">
+<li>Show your bookmarks bar (Ctrl+Shift+B, or Cmd+Shift+B on a Mac).</li>
+<li>Drag this to the bar: <a class="bm" id="bmLink" href="#">Grab for Deal finder</a><br><span class="mute">Dragging doesn't work? <button class="b alt sm" id="bmCopy">Copy the code</button> and paste it as a new bookmark's URL.</span></li>
+<li>On Vinted, run any search, then click the bookmark. It reads up to 5 pages, pausing a few seconds between each.</li>
+<li>Press Copy in the box it shows, then paste it on the Deals tab.</li>
+</ol>
+<p class="mute">The Grab button runs in your browser with your own Vinted session and only reads search results. It never buys, pays, or messages anyone.</p>
+</div>
+<div class="panel">
+<h2 style="font-size:28px">Settings</h2>
+<div class="mt"><label for="dom">Your Vinted site</label><input id="dom" placeholder="www.vinted.com.au"><p class="mute">Used for the search links Claude makes.</p></div>
+<div><label for="me">About you (optional)</label><textarea id="me" placeholder="Sizes, styles you like, budget, what you already own."></textarea></div>
+<div class="row"><button class="b" id="saveSet">Save</button><span class="mute" id="setMsg"></span></div>
+<p class="mute mt" id="storeNote"></p>
+</div>
+</div>
+</section>
+</main>
+<div id="status" role="status"></div>
+<script>
+{
+const BM="javascript:(async()%3D%3E%7Bconst%20MAX%3D5%2CPER%3D96%2Csleep%3Dms%3D%3Enew%20Promise(r%3D%3EsetTimeout(r%2Cms))%3Bconst%20box%3Ddocument.createElement('div')%3Bbox.style.cssText%3D'position%3Afixed%3Bz-index%3A2147483647%3Btop%3A16px%3Bright%3A16px%3Bwidth%3A380px%3Bmax-width%3A92vw%3Bbackground%3A%23fff%3Bcolor%3A%23111%3Bborder%3A2px%20solid%20%23111%3Bborder-radius%3A14px%3Bpadding%3A16px%3Bfont%3A14px%2F1.45%20system-ui%2Csans-serif%3Bbox-shadow%3A0%2010px%2040px%20rgba(0%2C0%2C0%2C.3)'%3Bconst%20msg%3Ddocument.createElement('div')%3Bmsg.style.marginBottom%3D'8px'%3Bbox.append(msg)%3Bdocument.body.append(box)%3Bconst%20say%3Dt%3D%3E%7Bmsg.textContent%3Dt%7D%3Bfunction%20num(v)%7Bif(v%3D%3Dnull)return%20null%3Bif(typeof%20v%3D%3D%3D'object')v%3Dv.amount%3Bconst%20n%3DparseFloat(String(v).replace('%2C'%2C'.'))%3Breturn%20isNaN(n)%3Fnull%3An%7Dfunction%20norm(it)%7Breturn%7Bid%3AString(it.id)%2Ctitle%3Ait.title%7C%7C''%2Cbrand%3Ait.brand_title%7C%7C''%2Csize%3Ait.size_title%7C%7C''%2Ccond%3Ait.status%7C%7C''%2Cprice%3Anum(it.price)%2Ccur%3A(it.price%26%26it.price.currency_code)%7C%7Cit.currency%7C%7C''%2Ctotal%3Anum(it.total_item_price)%2Curl%3Ait.url%7C%7C(location.origin%2B'%2Fitems%2F'%2Bit.id)%2Clikes%3Ait.favourite_count%7C%7C0%2Cviews%3Ait.view_count%7C%7C0%2Cseller%3A(it.user%26%26it.user.login)%7C%7C''%7D%7Dfunction%20scrape()%7Bconst%20seen%3Dnew%20Set()%2Cout%3D%5B%5D%3Bdocument.querySelectorAll('a%5Bhref*%3D%22%2Fitems%2F%22%5D').forEach(a%3D%3E%7Bconst%20m%3Da.href.match(%2F%5C%2Fitems%5C%2F(%5Cd%2B)%2F)%3Bif(!m%7C%7Cseen.has(m%5B1%5D))return%3Bseen.add(m%5B1%5D)%3Bconst%20t%3D(a.getAttribute('title')%7C%7Ca.getAttribute('aria-label')%7C%7Ca.textContent%7C%7C'').trim()%3Bout.push(%7Bid%3Am%5B1%5D%2Ctitle%3At.slice(0%2C300)%2Curl%3Aa.href.split('%3F')%5B0%5D%2Craw%3Atrue%7D)%7D)%3Breturn%20out%7Dconst%20p%3Dnew%20URL(location.href).searchParams%2Cq%3Dnew%20URLSearchParams()%2Cmulti%3D%7B%7D%3Bconst%20map%3D%7B'catalog%5B%5D'%3A'catalog_ids'%2C'brand_ids%5B%5D'%3A'brand_ids'%2C'size_ids%5B%5D'%3A'size_ids'%2C'status_ids%5B%5D'%3A'status_ids'%2C'color_ids%5B%5D'%3A'color_ids'%2C'material_ids%5B%5D'%3A'material_ids'%7D%3Bfor(const%5Bk%2Cv%5Dof%20p)%7Bif(map%5Bk%5D)(multi%5Bmap%5Bk%5D%5D%3Dmulti%5Bmap%5Bk%5D%5D%7C%7C%5B%5D).push(v)%3Belse%20if(%5B'search_text'%2C'price_from'%2C'price_to'%2C'order'%2C'currency'%5D.includes(k))q.set(k%2Cv)%7Dfor(const%20k%20in%20multi)q.set(k%2Cmulti%5Bk%5D.join('%2C'))%3Bif(!q.get('order'))q.set('order'%2C'newest_first')%3Blet%20items%3D%5B%5D%2Cnote%3D''%3Bif(%2F%5C%2Fcatalog%7Csearch_text%2F.test(location.href))%7Btry%7Bfor(let%20pg%3D1%3Bpg%3C%3DMAX%3Bpg%2B%2B)%7Bsay('Reading%20page%20'%2Bpg%2B'%20of%20up%20to%20'%2BMAX%2B'%20(slowly%2C%20to%20stay%20polite)%E2%80%A6')%3Bq.set('page'%2Cpg)%3Bq.set('per_page'%2CPER)%3Bconst%20r%3Dawait%20fetch('%2Fapi%2Fv2%2Fcatalog%2Fitems%3F'%2Bq%2C%7Bcredentials%3A'include'%2Cheaders%3A%7Baccept%3A'application%2Fjson'%7D%7D)%3Bif(!r.ok)throw%20new%20Error('HTTP%20'%2Br.status)%3Bconst%20j%3Dawait%20r.json()%2Clist%3Dj.items%7C%7C%5B%5D%3Bitems.push(...list.map(norm))%3Bif(list.length%3CPER)break%3Bawait%20sleep(2500%2BMath.random()*3000)%7D%7Dcatch(e)%7Bnote%3D'%20(search%20API%20refused%3A%20'%2Be.message%2B'%2C%20so%20I%20read%20the%20visible%20page)'%7D%7Dif(!items.length)items%3Dscrape()%3Bconst%20payload%3DJSON.stringify(%7Bsource%3A'vinted-grab'%2Cv%3A1%2Corigin%3Alocation.origin%2Cquery%3Ap.get('search_text')%7C%7Cdocument.title%2Cat%3ADate.now()%2Citems%7D)%3Bsay('Grabbed%20'%2Bitems.length%2B'%20listings'%2Bnote%2B'.%20Copy%20them%2C%20then%20paste%20into%20Deal%20finder.')%3Bconst%20ta%3Ddocument.createElement('textarea')%3Bta.value%3Dpayload%3Bta.readOnly%3Dtrue%3Bta.style.cssText%3D'width%3A100%25%3Bheight%3A70px%3Bfont%3A11px%20monospace%3Bmargin%3A6px%200'%3Bconst%20row%3Ddocument.createElement('div')%3Brow.style.cssText%3D'display%3Aflex%3Bgap%3A8px'%3Bconst%20b%3D(t%2Cf)%3D%3E%7Bconst%20x%3Ddocument.createElement('button')%3Bx.textContent%3Dt%3Bx.style.cssText%3D'flex%3A1%3Bpadding%3A10px%3Bborder-radius%3A10px%3Bborder%3A2px%20solid%20%23111%3Bbackground%3A%23b8f5d0%3Bcolor%3A%23111%3Bfont-weight%3A700%3Bcursor%3Apointer'%3Bx.onclick%3Df%3Breturn%20x%7D%3Bconst%20copy%3Db('Copy'%2Casync()%3D%3E%7Btry%7Bawait%20navigator.clipboard.writeText(payload)%3Bcopy.textContent%3D'Copied%20%E2%9C%93'%7Dcatch(e)%7Bta.select()%3Bdocument.execCommand('copy')%3Bcopy.textContent%3D'Copied%20%E2%9C%93'%7D%7D)%3Bconst%20close%3Db('Close'%2C()%3D%3Ebox.remove())%3Bclose.style.background%3D'%23fff'%3Brow.append(copy%2Cclose)%3Bbox.append(ta%2Crow)%3Bta.select()%3B%7D)()%3B";
+const DEF=[{"at": 1, "criteria": ["Counts as a big upgrade: Galaxy S22/S22+/S23/S23 FE/S24, Pixel 7/7 Pro/8/8 Pro, OnePlus 11/12, Galaxy A55 only if very cheap", "Not an upgrade: A-series below A54, S20 FE 4G, older Pixels (6a and below), budget Moto/Oppo/Realme", "Prefer 128GB+, unlocked, good battery; screen burn-in or cracked back is a big discount, not a dealbreaker", "Rough used AUD guide: S22 $300-380, S23 $450-550, Pixel 7 $280-340, Pixel 7 Pro $380-450, Pixel 8 $420-500", "Flag: locked, blacklisted, 'no returns' with no IMEI, parts only"], "name": "Phone upgrade from Galaxy A33", "searches": [{"label": "Galaxy S23", "price_to": 450, "search_text": "samsung galaxy s23"}, {"label": "Galaxy S22", "price_to": 320, "search_text": "samsung galaxy s22"}, {"label": "Pixel 7 Pro", "price_to": 380, "search_text": "pixel 7 pro"}, {"label": "Pixel 8", "price_to": 420, "search_text": "google pixel 8"}, {"label": "Pixel 7", "price_to": 280, "search_text": "google pixel 7"}, {"label": "OnePlus 11", "price_to": 400, "search_text": "oneplus 11"}, {"label": "Any Samsung flagship", "price_to": 350, "search_text": "samsung galaxy s"}], "summary": "A real jump over the A33 (Exynos 1280, 6GB RAM): flagship chip, much better camera, ideally 120Hz and still getting updates. Win = clear upgrade at 20%+ under typical used AUD price.", "text": "My phone is a Samsung A33 and I would like to replace it with a significant Android upgrade, but cheaply", "id": "dphone"}, {"at": 2, "criteria": ["High value makers: Nakamichi, Marantz (70s receivers), Sansui, Pioneer SX series, Technics (SL-1200, RS tape decks), Akai GX, Revox, TEAC, Sony TC-K, Yamaha CR", "Rare or rising: Sony Walkman WM-D6C/Pro, Nakamichi Dragon/BX/CR, reel-to-reel, MiniDisc recorders, Aiwa/JVC boomboxes, valve gear", "Sleeper signals: vague titles like 'old stereo', 'grandpa's tape player', misspellings (Nakamichi→'nakamici', Marantz→'marants')", "'Untested' or 'powers on' is fine if cheap; belt and capstan issues are common fixes", "Flag: missing parts, shipping-heavy items, untested at full price"], "name": "Vintage hi-fi and analog oddities", "searches": [{"label": "Tape deck", "price_to": 150, "search_text": "cassette deck"}, {"label": "Nakamichi", "price_to": null, "search_text": "nakamichi"}, {"label": "Vintage receiver", "price_to": 250, "search_text": "vintage receiver amplifier"}, {"label": "Walkman", "price_to": 120, "search_text": "sony walkman"}, {"label": "Reel to reel", "price_to": null, "search_text": "reel to reel"}, {"label": "Turntable", "price_to": 400, "search_text": "technics turntable"}, {"label": "Old stereo (sleepers)", "price_to": 100, "search_text": "old stereo"}, {"label": "MiniDisc", "price_to": 150, "search_text": "minidisc"}], "summary": "1970s-90s audio gear from respected makers, plus odd analog tech. Win = cheap working gear, or a sought-after model listed for a fraction of its value (often because the seller doesn't know what it is).", "text": "I like vintage things like stereos, tape decks, and other analog oddities. Cheap, or rare and undervalued", "id": "dhifi"}, {"at": 3, "criteria": ["Workhorse mics: Shure SM57/SM58/SM7B, Sennheiser MD421/e906, Rode NT1/NT1-A/NT5/NTG, AT2020/AT4040, Electro-Voice RE20, AKG C214/C414", "Recorders and interfaces: Zoom H4n/H5/H6, Tascam DR-40/DR-05, Sony PCM, Focusrite Scarlett, Audient iD, MOTU, Universal Audio Volt", "Also: headphones (Sennheiser HD600/650, ATH-M50x, Beyer DT770), mic preamps, vintage ribbon/dynamic mics", "Fake risk is high on SM58/SM57 and SM7B at very low prices: flag suspiciously cheap ones", "Rough used AUD guide: SM57 $90-120, SM7B $450-550, Rode NT1 $200-260, Zoom H5 $220-280"], "name": "Recording mics and audio gear", "searches": [{"label": "Shure", "price_to": null, "search_text": "shure microphone"}, {"label": "Rode", "price_to": null, "search_text": "rode microphone"}, {"label": "Condenser mic", "price_to": 200, "search_text": "condenser microphone"}, {"label": "Field recorder", "price_to": 250, "search_text": "zoom recorder"}, {"label": "Audio interface", "price_to": 200, "search_text": "audio interface"}, {"label": "Studio headphones", "price_to": 180, "search_text": "studio headphones"}, {"label": "Vintage mic", "price_to": null, "search_text": "vintage microphone"}], "summary": "Studio and field recording gear that holds value. Win = known workhorse models 25%+ under used AUD price, or quality gear listed vaguely.", "text": "I do audio recording, so microphones and other audio items", "id": "daudio"}, {"at": 4, "criteria": ["Size 8 to 9 (assume US/UK men's, about EU 41-43); flag listings with no size or women's sizing", "Fits: Converse Chuck Taylor/Chuck 70 (white, parchment, or black), Vans Old Skool/Authentic, Adidas Stan Smith/Superstar/Samba, Nike Blazer/Air Force 1, Veja, New Balance 550/480, Common Projects, Novesta, Spring Court", "Chuck 70 is worth more than standard Chucks; Common Projects and Veja hold value best", "Condition: new or like new preferred; heavy yellowing or sole wear is a skip unless very cheap", "Rough used AUD guide: Chuck 70 $50-80, AF1 $60-90, Stan Smith $40-70, Veja $70-110, Common Projects $150-250"], "name": "White sneakers, size 8-9", "searches": [{"label": "Converse Chuck 70", "price_to": 70, "search_text": "converse chuck 70"}, {"label": "Converse white", "price_to": 50, "search_text": "converse white"}, {"label": "White sneakers", "price_to": 60, "search_text": "white sneakers mens"}, {"label": "Stan Smith", "price_to": 60, "search_text": "stan smith"}, {"label": "Veja", "price_to": 90, "search_text": "veja"}, {"label": "Common Projects", "price_to": 200, "search_text": "common projects"}, {"label": "Air Force 1", "price_to": 80, "search_text": "air force 1 white"}], "summary": "Clean white or off-white low-key sneakers in size 8-9. Win = good condition and well under retail.", "text": "Size 8 to 9 shoes, I'm looking for white sneakers, Converse, and similar", "id": "dshoes"}, {"at": 5, "criteria": ["Decent upgrade: RTX 3060 Ti, 3070, 3070 Ti, 3080, 2080 Super/Ti, RX 6700 XT, 6750 XT, 6800, 6800 XT, RTX 4060 Ti, 4070, RX 7700 XT", "Not worth it: GTX 1080, 1660 series, RTX 2060, 3050, RX 5600 XT, 6600 (too small a jump)", "Plain RTX 3060 12GB is borderline: only if very cheap", "Rough used AUD guide: 3060 Ti $300-350, 3070 $350-420, 6700 XT $320-380, 6800 $420-480, 3080 $550-650, 4070 $650-750", "Flag: ex-mining with no proof of working, 'no display', missing power connector, LHR irrelevant"], "name": "GPU upgrade from GTX 1070", "searches": [{"label": "RTX 3070", "price_to": 330, "search_text": "rtx 3070"}, {"label": "RTX 3060 Ti", "price_to": 270, "search_text": "rtx 3060 ti"}, {"label": "RX 6700 XT", "price_to": 290, "search_text": "6700 xt"}, {"label": "RX 6800", "price_to": 380, "search_text": "rx 6800"}, {"label": "RTX 3080", "price_to": 480, "search_text": "rtx 3080"}, {"label": "Any graphics card", "price_to": 350, "search_text": "graphics card"}, {"label": "GPU (sleepers)", "price_to": 300, "search_text": "nvidia gpu"}], "summary": "A card that's at least about 50% faster than a GTX 1070 (or adds useful DLSS/RT), priced well under the used AUD market. Win = 25%+ under.", "text": "The graphics card I have is a 1070, would take a decent upgrade for well under market price", "id": "dgpu"}, {"at": 6, "criteria": ["Needs GPU at least 3060 Ti / 6700 XT class and CPU at least Ryzen 5 5600 / Intel i5-12400", "Value it by parts: GPU + CPU + RAM (16GB+) + SSD + PSU + case; a deal is under about 80% of the parts total", "Prefer listings that name the specs; vague 'gaming PC' listings with a photo of specs are often sleepers", "Rough used AUD guide: 3060 Ti + 5600 system $700-850, 3070 + 5800X3D $1000-1200", "Flag: no specs given, prebuilt with unknown PSU, pickup only far away, 'needs Windows key' is minor"], "name": "Undervalued whole PC", "searches": [{"label": "Gaming PC", "price_to": 900, "search_text": "gaming pc"}, {"label": "Desktop RTX", "price_to": 1000, "search_text": "pc rtx"}, {"label": "Ryzen PC", "price_to": 900, "search_text": "ryzen pc"}, {"label": "Gaming computer", "price_to": 900, "search_text": "gaming computer"}], "summary": "A complete desktop that beats a GTX 1070 build on both GPU and CPU, priced at or below the value of its parts. Win = total price under what the main parts would sell for separately.", "text": "Or a whole system upgrade, undervalued", "id": "dpc"}];
+const DEFME="Based in Australia, prices in AUD. Phone: Samsung Galaxy A33, wants a big Android upgrade cheaply. GPU: GTX 1070, wants a decent upgrade well under market, or an undervalued whole PC. Loves vintage hi-fi: stereos, tape decks, analog oddities. Does audio recording: microphones, recorders, interfaces. Shoe size 8-9, likes white sneakers and Converse-style shoes.";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https:\/\//.test(String(u||''))?String(u):'';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const EX=["My phone is an iPhone 11. Find phones clearly better, under market price","Vintage things that are cheap, or rare and undervalued","Film cameras that work, under 60","Designer menswear jackets, size M, at least 50% under retail"];
+const S={hunts:[],listings:{},settings:{dom:'www.vinted.com.au',me:''},picks:null};
+let db=null,sample=null,busy=false;
+const st=$('#status');let stT;
+function say(t,ms=4000){st.textContent=t;st.style.display='block';clearTimeout(stT);if(ms)stT=setTimeout(()=>st.style.display='none',ms)}
+
+/* storage: db when available, else this browser */
+const LS='vdf1';
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+async function put(col,id,obj){if(db){try{await db.doc(col+'/'+id).set(JSON.parse(JSON.stringify(obj)));return}catch(e){console.warn(e)}}lsSave()}
+async function del(col,id){if(db){try{await db.doc(col+'/'+id).delete();return}catch(e){console.warn(e)}}lsSave()}
+async function load(){
+ if(db){
+  const [h,l,m]=await Promise.all(['hunts','listings','meta'].map(c=>db.collection(c).get()));
+  S.hunts=h.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(a.at||0)-(b.at||0));
+  S.listings={};l.docs.forEach(d=>S.listings[d.id]={...d.data(),id:d.id});
+  m.docs.forEach(d=>{if(d.id==='settings')Object.assign(S.settings,d.data());if(d.id==='picks')S.picks=d.data()});
+ }else{let o=null;try{o=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}if(o)Object.assign(S,o);else{S.hunts=DEF.map(h=>({...h}));S.settings={dom:'www.vinted.com.au',me:DEFME};lsSave()}}
+}
+
+/* tabs */
+function tab(t){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==t);try{localStorage.setItem('vdfTab',t)}catch(e){}}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+
+const vsearch=(s)=>{const d=(S.settings.dom||'www.vinted.com.au').replace(/^https?:\/\//,'').replace(/\/.*$/,'');const p=new URLSearchParams({search_text:s.search_text||'',order:'newest_first'});if(s.price_to)p.set('price_to',s.price_to);return 'https://'+d+'/catalog?'+p};
+
+/* render */
+function render(){
+ const L=Object.values(S.listings);
+ $('#sH').textContent=S.hunts.length;$('#sL').textContent=L.length;
+ $('#sS').textContent=L.filter(x=>Object.values(x.scores||{}).some(s=>s.verdict==='steal')).length;
+ $('#hList').innerHTML=S.hunts.length?S.hunts.map(h=>{
+  const n=L.filter(x=>x.hunt===h.id).length,sc=L.filter(x=>x.hunt===h.id&&x.scores&&x.scores[h.id]).length;
+  return `<div class="hunt"><h3>${esc(h.name)}</h3><p class="mute" style="margin:6px 0">${esc(h.text)}</p>
+  ${h.summary?`<p style="margin:6px 0">${esc(h.summary)}</p>`:''}
+  ${(h.criteria||[]).length?`<ul>${h.criteria.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}
+  <div class="chips">${(h.searches||[]).map(s=>`<a class="chip" href="${esc(vsearch(s))}" target="_blank" rel="noopener">${esc(s.label||s.search_text)}${s.price_to?' · under '+esc(s.price_to):''} ↗</a>`).join('')}</div>
+  <div class="row"><span class="mute">${n} listings, ${sc} scored</span><button class="b alt sm" data-sc="${esc(h.id)}">Score now</button><button class="b alt sm" data-del="${esc(h.id)}">Delete</button></div></div>`}).join('')
+  :`<div class="empty">No hunts yet. Describe one on the left, or tap an example.</div>`;
+ const opts=S.hunts.map(h=>`<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
+ const keep=[$('#impHunt').value,$('#fHunt').value];
+ $('#impHunt').innerHTML=opts||'<option value="">Create a hunt first</option>';
+ $('#fHunt').innerHTML='<option value="">All hunts</option>'+opts;
+ if(keep[0])$('#impHunt').value=keep[0];if(keep[1]!=null)$('#fHunt').value=keep[1];
+ renderDeals();renderPicks();
+ $('#dom').value=S.settings.dom||'';$('#me').value=S.settings.me||'';
+}
+const RANK={steal:4,good:3,fair:2,overpriced:1,nomatch:0};
+function scoreOf(x){return x.scores&&x.scores[x.hunt]}
+function dealRow(x,showHunt){
+ const s=scoreOf(x)||{};const cur=x.cur||'AUD';const fmt=v=>v==null||v===''?'?':(cur?cur+' ':'')+(+v).toFixed(v%1?2:0);
+ const pct=s.est&&x.price?Math.round((1-x.price/s.est)*100):null;const h=S.hunts.find(h=>h.id===x.hunt);
+ const u=safeUrl(x.url);
+ return `<div class="deal"><div><div class="row" style="gap:8px">${s.verdict?`<span class="v ${esc(s.verdict)}">${esc(s.verdict==='nomatch'?'no match':s.verdict)}</span>`:'<span class="v">not scored</span>'}
+ ${u?`<a class="t" href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title||'Untitled')}</a>`:`<span class="t">${esc(x.title)}</span>`}</div>
+ <div class="mute">${esc([x.brand,x.size,x.cond,x.likes?x.likes+' likes':'',showHunt&&h?h.name:''].filter(Boolean).join(' · '))}</div>
+ ${s.match!=null?`<div class="bar" title="Match ${esc(s.match)}%"><i style="width:${Math.max(0,Math.min(100,+s.match||0))}%"></i></div>`:''}</div>
+ <div class="price"><b>${esc(fmt(x.price))}</b>${s.est?`<span class="mute">worth ~${esc(fmt(s.est))}</span><br>`:''}${pct!=null&&pct>0?`<span class="pct">${pct}% under</span>`:''}</div>
+ ${s.why||(s.flags||[]).length?`<div class="why">${esc(s.why||'')} ${(s.flags||[]).map(f=>`<span class="flag">⚑ ${esc(f)}</span>`).join(' ')}</div>`:''}</div>`;
+}
+function renderDeals(){
+ const hf=$('#fHunt').value,mn=$('#fMin').value,q=$('#fQ').value.toLowerCase(),so=$('#fSort').value;
+ let L=Object.values(S.listings).filter(x=>(!hf||x.hunt===hf)&&(!q||(x.title||'').toLowerCase().includes(q)));
+ const un=L.filter(x=>!scoreOf(x));
+ $('#unscored').innerHTML=un.length?`<span class="mute">${un.length} listings not scored yet.</span><button class="b sm" id="scoreUn">Score them</button>`:'';
+ if(mn!=='all')L=L.filter(x=>{const s=scoreOf(x);return s&&RANK[s.verdict]>=(mn==='good'?3:2)});
+ const pc=x=>{const s=scoreOf(x);return s&&s.est&&x.price?1-x.price/s.est:-9};
+ L.sort(so==='pct'?(a,b)=>pc(b)-pc(a):so==='match'?(a,b)=>((scoreOf(b)||{}).match||0)-((scoreOf(a)||{}).match||0):so==='price'?(a,b)=>(a.price??1e9)-(b.price??1e9):(a,b)=>(b.at||0)-(a.at||0));
+ const total=Object.keys(S.listings).length;
+ $('#dList').innerHTML=L.length?L.slice(0,200).map(x=>dealRow(x,!hf)).join('')+(L.length>200?`<p class="mute">Showing 200 of ${L.length}.</p>`:'')
+  :`<div class="empty mt">${total?'Nothing matches this filter yet. Try "All listings".':'No listings yet. Add the Grab button on the Setup tab, run a search on Vinted, and paste the results above.'}</div>`;
+}
+function renderPicks(){
+ const P=S.picks;
+ $('#pList').innerHTML=P&&P.items&&P.items.length?P.items.map(p=>`<div class="pick"><h3>${esc(p.title)}</h3><p style="margin:6px 0">${esc(p.why)}</p>
+ <div class="row"><span class="mute">${p.typical?'Typically '+esc(p.typical)+'. ':''}${p.target?'Buy under '+esc(p.target)+'.':''}</span>
+ ${(p.searches||[p.search_text]).filter(Boolean).map(s=>`<a class="chip" href="${esc(vsearch({search_text:s}))}" target="_blank" rel="noopener">${esc(s)} ↗</a>`).join('')}</div></div>`).join('')
+ :`<div class="empty mt">Press Suggest finds and Claude will pitch ideas that fit your hunts.</div>`;
+ $('#pSrc').innerHTML=P&&(P.sources||[]).length?'Sources: '+P.sources.filter(s=>safeUrl(s.url)).map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a>`).join(', '):'';
+ const B=Object.values(S.listings).filter(x=>(scoreOf(x)||{}).verdict==='steal').sort((a,b)=>{const p=x=>{const s=scoreOf(x);return s.est&&x.price?1-x.price/s.est:0};return p(b)-p(a)}).slice(0,10);
+ $('#best').innerHTML=B.length?B.map(x=>dealRow(x,true)).join(''):'<div class="empty">Steals show up here once listings are scored.</div>';
+}
+
+/* Claude */
+function need(){if(!sample){say('Asking Claude is not available in this view. Open the page on claude.ai while signed in.',6000);return false}if(busy){say('Claude is still working on the last request.');return false}return true}
+function handleErr(e){busy=false;if(e&&e.code==='rate_limited')say('Claude is rate limited right now. Try again in a few minutes.',7000);else if(e&&e.code==='not_granted')say('Asking Claude was not allowed.',6000);else say('Something went wrong: '+((e&&e.message)||e),7000);console.warn(e)}
+async function addHunt(text){
+ if(!text.trim()||!need())return;busy=true;$('#hAdd').disabled=true;$('#hMsg').textContent='Claude is planning this hunt…';
+ try{
+  const r=await sample.json(`You are an expert second-hand buyer and product specialist helping someone hunt deals on Vinted (${S.settings.dom}). Turn their request into a hunt plan.
+Request: """${text}"""
+About them: """${S.settings.me||'n/a'}"""
+Use real product knowledge. If they name something they own, list the specific newer or better models that beat it (by name), and typical used prices.
+Return only JSON: {"name": short title (max 6 words), "summary": one or two sentences on what counts as a win, "criteria": [3-6 concrete judging rules, e.g. "Better than Pixel 6: Pixel 8 or newer, Galaxy S22+, iPhone 13+"], "searches": [4-8 objects {"label": short, "search_text": what to type in Vinted search, "price_to": number or null in AUD}]}`,{modelTier:'default'});
+  const h={id:uid(),text,at:Date.now(),name:r.name||text.slice(0,40),summary:r.summary||'',criteria:Array.isArray(r.criteria)?r.criteria.map(String):[],searches:Array.isArray(r.searches)?r.searches.filter(s=>s&&s.search_text).map(s=>({label:String(s.label||s.search_text),search_text:String(s.search_text),price_to:+s.price_to||null})):[]};
+  S.hunts.push(h);await put('hunts',h.id,h);$('#hText').value='';$('#hMsg').textContent='Hunt created. Open a search below, then click Grab.';render();
+ }catch(e){handleErr(e);$('#hMsg').textContent='Could not create the hunt.'}
+ busy=false;$('#hAdd').disabled=false;
+}
+async function scoreHunt(hid,only){
+ const h=S.hunts.find(x=>x.id===hid);if(!h||!need())return;
+ const todo=(only||Object.values(S.listings).filter(x=>x.hunt===hid)).filter(x=>!(x.scores&&x.scores[hid]));
+ if(!todo.length){say('Everything in this hunt is already scored.');return}
+ busy=true;let done=0;
+ try{
+  for(let i=0;i<todo.length;i+=20){
+   const batch=todo.slice(i,i+20);say(`Claude is scoring ${done+1}–${done+batch.length} of ${todo.length}…`,0);
+   const rows=batch.map(x=>({id:x.id,title:x.title,brand:x.brand,size:x.size,condition:x.cond,price:x.price,currency:x.cur,likes:x.likes}));
+   const r=await sample.json(`You are an expert reseller who knows used market prices, product specs, vintage makers and rarity. Judge Vinted listings for this hunt.
+Hunt: """${h.text}"""
+Rules: ${JSON.stringify(h.criteria||[])}
+About the buyer: """${S.settings.me||'n/a'}"""
+For each listing: match (0-100, how well it fits the hunt), est (typical used resale price for this exact item and condition, in the listing currency, AUD unless stated, based on the Australian second-hand market where you can, number), verdict: "steal" (fits and 40%+ under est), "good" (fits and 15-40% under), "fair", "overpriced", or "nomatch" (doesn't fit the hunt). why: one specific sentence using real knowledge (model, specs vs. what they own, maker, era, rarity, demand). flags: short risk notes such as "may be locked", "for parts", "fake risk", "no size given"; empty if none. If a title has no price field, read the price from the title text and include it as "price".
+Listings: ${JSON.stringify(rows)}
+Return only a JSON array: [{"id","match","est","verdict","why","flags","price"?}]`,{modelTier:'default'});
+   (Array.isArray(r)?r:[]).forEach(o=>{const x=S.listings[String(o.id)];if(!x)return;if(x.price==null&&+o.price)x.price=+o.price;x.scores=x.scores||{};x.scores[hid]={match:+o.match||0,est:+o.est||null,verdict:RANK[o.verdict]!=null?o.verdict:'fair',why:String(o.why||''),flags:Array.isArray(o.flags)?o.flags.map(String).slice(0,4):[]}});
+   for(const x of batch)await put('listings',x.id,x);
+   done+=batch.length;render();
+  }
+  say(`Scored ${done} listings.`);
+ }catch(e){handleErr(e)}
+ busy=false;
+}
+async function suggest(){
+ if(!need())return;busy=true;$('#pGo').disabled=true;say('Claude is thinking up finds…',0);
+ const web=!$('#wsWrap').hidden&&$('#ws').checked;
+ try{
+  const prompt=`You are an expert thrifter and reseller. Suggest 8 specific things worth hunting for on Vinted (${S.settings.dom}) right now that are often undervalued there: sleeper models, items sellers misname or misspell, unbranded vintage from good makers, things whose resale is rising. Tailor them to this person.
+Their hunts: ${JSON.stringify(S.hunts.map(h=>h.text))}
+About them: """${S.settings.me||'n/a'}"""
+Return only JSON: {"items":[{"title": short name, "why": one or two sentences of real knowledge on why it's undervalued and how to spot a good one, "typical": typical used price in AUD, "target": buy-under price in AUD, "searches": [1-3 Vinted search strings, including common misspellings where useful]}], "sources":[{"url","title"}]}`;
+  const r=await sample.json(prompt,web?{webSearch:true,modelTier:'default'}:{modelTier:'default'});
+  S.picks={at:Date.now(),items:(r.items||[]).slice(0,10).map(p=>({title:String(p.title||''),why:String(p.why||''),typical:String(p.typical||''),target:String(p.target||''),searches:(p.searches||[]).map(String).slice(0,3)})),sources:(r.sources||[]).filter(s=>s&&safeUrl(s.url)).map(s=>({url:s.url,title:String(s.title||'')}))};
+  await put('meta','picks',S.picks);render();say('Here are some ideas.');
+ }catch(e){handleErr(e)}
+ busy=false;$('#pGo').disabled=false;
+}
+
+/* import */
+async function doImport(){
+ const raw=$('#imp').value.trim(),hid=$('#impHunt').value;
+ if(!hid){say('Create a hunt first, on the Hunts tab.');return}
+ let o;try{o=JSON.parse(raw)}catch(e){say('That does not look like Grab output. Press Copy in the Grab box and paste again.',6000);return}
+ const items=(o.items||[]).filter(x=>x&&x.id);if(!items.length){say('No listings in that paste.');return}
+ const fresh=[];const now=Date.now();
+ for(const it of items){const id=String(it.id).replace(/\D/g,'');if(!id)continue;const ex=S.listings[id];
+  const x={...(ex||{}),id,title:String(it.title||'').slice(0,300),brand:String(it.brand||''),size:String(it.size||''),cond:String(it.cond||''),price:it.price==null?(ex?ex.price:null):+it.price,cur:String(it.cur||''),url:safeUrl(it.url)||'',likes:+it.likes||0,seller:String(it.seller||''),hunt:hid,q:String(o.query||''),at:ex?ex.at:now};
+  if(ex&&ex.price!==x.price&&x.scores)delete x.scores[hid];
+  S.listings[id]=x;fresh.push(x)}
+ $('#imp').value='';say(`Imported ${fresh.length} listings. Saving…`,0);
+ for(let i=0;i<fresh.length;i+=10)await Promise.all(fresh.slice(i,i+10).map(x=>put('listings',x.id,x)));
+ $('#fHunt').value=hid;render();scoreHunt(hid,fresh);
+}
+
+/* events */
+$('#hAdd').onclick=()=>addHunt($('#hText').value);
+$('#hEx').innerHTML=EX.map((e,i)=>`<button class="chip" data-ex="${i}" style="cursor:pointer;font:13px Inter;color:var(--ink)">${esc(e)}</button>`).join('');
+$('#hEx').onclick=e=>{const b=e.target.closest('[data-ex]');if(b){$('#hText').value=EX[b.dataset.ex];$('#hText').focus()}};
+$('#hList').onclick=async e=>{const s=e.target.closest('[data-sc]'),d=e.target.closest('[data-del]');
+ if(s)scoreHunt(s.dataset.sc);
+ if(d){if(d.dataset.armed){const id=d.dataset.del;S.hunts=S.hunts.filter(h=>h.id!==id);await del('hunts',id);const gone=Object.values(S.listings).filter(x=>x.hunt===id);for(const x of gone){delete S.listings[x.id];await del('listings',x.id)}render();say('Hunt deleted.')}else{d.dataset.armed=1;d.textContent='Tap again to delete';setTimeout(()=>{if(d.isConnected){delete d.dataset.armed;d.textContent='Delete'}},4000)}}};
+$('#impGo').onclick=doImport;
+['#fHunt','#fSort','#fMin'].forEach(s=>$(s).onchange=renderDeals);$('#fQ').oninput=renderDeals;
+$('#unscored').onclick=e=>{if(e.target.id==='scoreUn'){const hf=$('#fHunt').value;const hs=hf?[hf]:[...new Set(Object.values(S.listings).filter(x=>!scoreOf(x)).map(x=>x.hunt))];(async()=>{for(const h of hs){await scoreHunt(h);}})()}};
+$('#pGo').onclick=suggest;
+$('#saveSet').onclick=async()=>{S.settings.dom=$('#dom').value.trim()||'www.vinted.com.au';S.settings.me=$('#me').value.trim();await put('meta','settings',S.settings);$('#setMsg').textContent='Saved.';render()};
+$('#bmLink').href=BM;$('#bmLink').onclick=e=>{e.preventDefault();say('Drag this to your bookmarks bar instead of clicking it.')};
+$('#bmCopy').onclick=async()=>{try{await navigator.clipboard.writeText(BM);say('Code copied. Make a new bookmark and paste it as the URL.')}catch(e){say('Copy was blocked. Drag the green button instead.')}};
+try{const t=localStorage.getItem('vdfTab');if(t)tab(t)}catch(e){}
+
+render();
+(async()=>{
+ const to=setTimeout(()=>say('Still connecting to saved data…',3000),10000);
+ try{db=await claude.use('db')}catch(e){db=null}
+ try{await load()}catch(e){console.warn(e);say('Could not load saved data.',5000)}
+ clearTimeout(to);
+ $('#storeNote').textContent=db?'Hunts and listings are saved to your account, so they follow you between devices.':'Saved in this browser only.';
+ render();
+ try{sample=await claude.use('sample');if(sample){const lim=await sample.limits();if(lim&&lim.webSearch)$('#wsWrap').hidden=false}}catch(e){sample=null}
+ if(!sample){$('#hMsg').textContent='Claude scoring only works when this page is opened on claude.ai. Here you can still use the hunts, search links and Grab.';$('#storeNote').textContent='Saved in this browser only. Claude scoring and Picks only work in the claude.ai version of this page.'}
+})();
+}
+</script>
+</body></html>
