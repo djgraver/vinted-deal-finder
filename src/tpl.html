@@ -89,16 +89,17 @@ a.chip:hover{border-color:var(--ink)}
 </section>
 
 <section id="deals" hidden>
-<div class="panel">
-<label for="imp">Paste listings from the Grab button</label>
-<textarea id="imp" placeholder="Click Grab on a Vinted search page, press Copy, then paste here."></textarea>
-<div class="row mt"><select id="impHunt" style="width:auto;flex:1 1 200px" aria-label="Hunt to file these under"></select><button class="b" id="impGo">Import and score</button></div>
-</div>
 <div class="toolbar">
 <div><label for="fHunt">Hunt</label><select id="fHunt"></select></div>
 <div><label for="fSort">Sort</label><select id="fSort"><option value="pct">Biggest discount</option><option value="match">Best match</option><option value="price">Lowest price</option><option value="new">Newest grabbed</option></select></div>
 <div><label for="fMin">Show</label><select id="fMin"><option value="good">Steals and good deals</option><option value="fair">Everything that matches</option><option value="all">All listings</option></select></div>
 <div><label for="fQ">Search</label><input id="fQ" type="search" placeholder="Filter titles"></div>
+<div style="flex:0 0 auto"><button class="b alt" id="impToggle" aria-expanded="false" aria-controls="impPanel">Add listings</button></div>
+</div>
+<div class="panel" id="impPanel" hidden>
+<label for="imp">Paste listings from the Grab button</label>
+<textarea id="imp" placeholder="Click Grab on a Vinted search page, press Copy, then paste here."></textarea>
+<div class="row mt"><select id="impHunt" style="width:auto;flex:1 1 200px" aria-label="Hunt to file these under"></select><button class="b" id="impGo">Import and score</button></div>
 </div>
 <div class="row" id="unscored"></div>
 <div id="dList"></div>
@@ -218,7 +219,7 @@ function renderDeals(){
  L.sort(so==='pct'?(a,b)=>pc(b)-pc(a):so==='match'?(a,b)=>((scoreOf(b)||{}).match||0)-((scoreOf(a)||{}).match||0):so==='price'?(a,b)=>(a.price??1e9)-(b.price??1e9):(a,b)=>(b.at||0)-(a.at||0));
  const total=Object.keys(S.listings).length;
  $('#dList').innerHTML=L.length?L.slice(0,200).map(x=>dealRow(x,!hf)).join('')+(L.length>200?`<p class="mute">Showing 200 of ${L.length}.</p>`:'')
-  :`<div class="empty mt">${total?'Nothing matches this filter yet. Try "All listings".':'No listings yet. Add the Grab button on the Setup tab, run a search on Vinted, and paste the results above.'}</div>`;
+  :`<div class="empty mt">${total?'Nothing matches this filter yet. Try "All listings".':'No listings yet. Add the Grab button on the Setup tab, run a search on Vinted, then press Add listings and paste the results.'}</div>`;
 }
 function renderPicks(){
  const P=S.picks;
@@ -297,7 +298,7 @@ async function doImport(){
   const x={...(ex||{}),id,title:String(it.title||'').slice(0,300),brand:String(it.brand||''),size:String(it.size||''),cond:String(it.cond||''),price:it.price==null?(ex?ex.price:null):+it.price,cur:String(it.cur||''),url:safeUrl(it.url)||'',likes:+it.likes||0,seller:String(it.seller||''),hunt:hid,q:String(o.query||''),at:ex?ex.at:now};
   if(ex&&ex.price!==x.price&&x.scores)delete x.scores[hid];
   S.listings[id]=x;fresh.push(x)}
- $('#imp').value='';say(`Imported ${fresh.length} listings. Saving…`,0);
+ $('#imp').value='';$('#impPanel').hidden=true;$('#impToggle').textContent='Add listings';$('#impToggle').setAttribute('aria-expanded',false);say(`Imported ${fresh.length} listings. Saving…`,0);
  for(let i=0;i<fresh.length;i+=10)await Promise.all(fresh.slice(i,i+10).map(x=>put('listings',x.id,x)));
  $('#fHunt').value=hid;render();scoreHunt(hid,fresh);
 }
@@ -310,6 +311,7 @@ $('#hList').onclick=async e=>{const s=e.target.closest('[data-sc]'),d=e.target.c
  if(s)scoreHunt(s.dataset.sc);
  if(d){if(d.dataset.armed){const id=d.dataset.del;S.hunts=S.hunts.filter(h=>h.id!==id);await del('hunts',id);const gone=Object.values(S.listings).filter(x=>x.hunt===id);for(const x of gone){delete S.listings[x.id];await del('listings',x.id)}render();say('Hunt deleted.')}else{d.dataset.armed=1;d.textContent='Tap again to delete';setTimeout(()=>{if(d.isConnected){delete d.dataset.armed;d.textContent='Delete'}},4000)}}};
 $('#impGo').onclick=doImport;
+$('#impToggle').onclick=()=>{const p=$('#impPanel'),open=p.hidden;p.hidden=!open;$('#impToggle').setAttribute('aria-expanded',open);$('#impToggle').textContent=open?'Close':'Add listings';if(open)$('#imp').focus()};
 ['#fHunt','#fSort','#fMin'].forEach(s=>$(s).onchange=renderDeals);$('#fQ').oninput=renderDeals;
 $('#unscored').onclick=e=>{if(e.target.id==='scoreUn'){const hf=$('#fHunt').value;const hs=hf?[hf]:[...new Set(Object.values(S.listings).filter(x=>!scoreOf(x)).map(x=>x.hunt))];(async()=>{for(const h of hs){await scoreHunt(h);}})()}};
 $('#pGo').onclick=suggest;
