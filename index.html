@@ -43,18 +43,25 @@ label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chip{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);text-decoration:none;background:var(--card)}
 a.chip:hover{border-color:var(--ink)}
-.v{font:700 12px Inter;padding:4px 9px;border-radius:999px;white-space:nowrap;border:1px solid var(--line)}
-.v.steal{background:var(--mint);color:#0b0b0b;border-color:#0b0b0b}.v.good{background:light-dark(#e6fbef,#123522);border-color:#2f9e62}
-.v.overpriced,.v.nomatch{color:var(--mute)}
-.deal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;padding:16px 0;border-top:1px solid var(--line)}
-.deal .t{font-weight:600;text-decoration:none}.deal .t:hover{text-decoration:underline}
-.deal .why{grid-column:1/-1;font-size:15px}
+.v{display:inline-block;font:700 15px/1 "Space Grotesk",sans-serif;padding:7px 14px;border-radius:999px;white-space:nowrap;border:2px solid var(--line);margin-bottom:8px;letter-spacing:.01em}
+.v.steal{background:#1d7a47;color:#fff;border-color:#1d7a47}
+.v.good{background:var(--mint);color:#0b0b0b;border-color:#2f9e62}
+.v.fair{background:light-dark(#fff4d6,#3a2f0f);color:light-dark(#6b4e00,#ffd77a);border-color:light-dark(#e0b84a,#8a6d1f)}
+.v.overpriced{color:var(--bad);border-color:var(--bad)}
+.v.nomatch{color:var(--mute)}
+.deal{padding:20px 0;border-top:1px solid var(--line)}
+.dh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:start}
+.deal .tt{font-size:18px;line-height:1.3}
+.deal .t{font-weight:600;text-decoration:none;color:var(--ink)}.deal .t:hover{text-decoration:underline}
+.deal p{margin:10px 0 0;font-size:15px;line-height:1.5;padding:10px 14px;border-radius:12px}
+.deal .pro{background:light-dark(#e9f9ef,#0f2a1a);color:light-dark(#145c35,#b8f5d0)}
+.deal .con{background:light-dark(#fdecea,#2e1212);color:light-dark(#8c1d16,#ff8a80)}
 .price{text-align:right;white-space:nowrap}
-.price b{font:700 22px "Space Grotesk",sans-serif;display:block}
-.pct{font-weight:700;color:#1d7a47}:root[data-theme=dark] .pct{color:var(--mint)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pct{color:var(--mint)}}
-.flag{color:var(--bad);font-size:13px;font-weight:600}
-.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:#2f9e62}
+.price b{font:700 18px "Space Grotesk",sans-serif;display:block;margin-top:2px}
+.price .mute{font-size:13px}
+.pct{display:block;font:700 28px/1.1 "Space Grotesk",sans-serif}
+.pct.up{color:light-dark(#1d7a47,#b8f5d0)}.pct.down{color:var(--bad)}
+@media(max-width:560px){.pct{font-size:22px}.deal .tt{font-size:16px}}
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:18px 0 6px}
 .toolbar>div{flex:1 1 160px}
 .empty{padding:28px;border:2px dashed var(--line);border-radius:16px;text-align:center;color:var(--mute)}
@@ -201,13 +208,14 @@ function scoreOf(x){return x.scores&&x.scores[x.hunt]}
 function dealRow(x,showHunt){
  const s=scoreOf(x)||{};const cur=x.cur||'AUD';const fmt=v=>v==null||v===''?'?':(cur?cur+' ':'')+(+v).toFixed(v%1?2:0);
  const pct=s.est&&x.price?Math.round((1-x.price/s.est)*100):null;const h=S.hunts.find(h=>h.id===x.hunt);
- const u=safeUrl(x.url);
- return `<div class="deal"><div><div class="row" style="gap:8px">${s.verdict?`<span class="v ${esc(s.verdict)}">${esc(s.verdict==='nomatch'?'no match':s.verdict)}</span>`:'<span class="v">not scored</span>'}
- ${u?`<a class="t" href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title||'Untitled')}</a>`:`<span class="t">${esc(x.title)}</span>`}</div>
- <div class="mute">${esc([x.brand,x.size,x.cond,x.likes?x.likes+' likes':'',showHunt&&h?h.name:''].filter(Boolean).join(' · '))}</div>
- ${s.match!=null?`<div class="bar" title="Match ${esc(s.match)}%"><i style="width:${Math.max(0,Math.min(100,+s.match||0))}%"></i></div>`:''}</div>
- <div class="price"><b>${esc(fmt(x.price))}</b>${s.est?`<span class="mute">worth ~${esc(fmt(s.est))}</span><br>`:''}${pct!=null&&pct>0?`<span class="pct">${pct}% under</span>`:''}</div>
- ${s.why||(s.flags||[]).length?`<div class="why">${esc(s.why||'')} ${(s.flags||[]).map(f=>`<span class="flag">⚑ ${esc(f)}</span>`).join(' ')}</div>`:''}</div>`;
+ const u=safeUrl(x.url);const V={steal:'Steal',good:'Good deal',fair:'Fair price',overpriced:'Overpriced',nomatch:'No match'};
+ const bad=s.bad||(s.flags||[]).map(f=>f.charAt(0).toUpperCase()+f.slice(1)).join('. ');
+ const pc=pct==null?'':pct>0?`<span class="pct up">${pct}% under</span>`:pct<0?`<span class="pct down">${-pct}% over</span>`:`<span class="pct">At market</span>`;
+ return `<div class="deal"><div class="dh"><div>${s.verdict?`<span class="v ${esc(s.verdict)}">${esc(V[s.verdict]||s.verdict)}</span>`:'<span class="v">Not scored</span>'}
+ <div class="tt">${u?`<a class="t" href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title||'Untitled')}</a>`:`<span class="t">${esc(x.title)}</span>`}</div>
+ <div class="mute">${esc([x.brand,x.size,x.cond,x.likes?x.likes+' likes':'',showHunt&&h?h.name:''].filter(Boolean).join(' · '))}</div></div>
+ <div class="price">${pc}<b>${esc(fmt(x.price))}</b>${s.est?`<span class="mute">worth about ${esc(fmt(s.est))}</span>`:''}</div></div>
+ ${s.why?`<p class="pro">${esc(s.why)}</p>`:''}${bad?`<p class="con">${esc(bad)}</p>`:''}</div>`;
 }
 function renderDeals(){
  const hf=$('#fHunt').value,mn=$('#fMin').value,q=$('#fQ').value.toLowerCase(),so=$('#fSort').value;
@@ -261,10 +269,10 @@ async function scoreHunt(hid,only){
 Hunt: """${h.text}"""
 Rules: ${JSON.stringify(h.criteria||[])}
 About the buyer: """${S.settings.me||'n/a'}"""
-For each listing: match (0-100, how well it fits the hunt), est (typical used resale price for this exact item and condition, in the listing currency, AUD unless stated, based on the Australian second-hand market where you can, number), verdict: "steal" (fits and 40%+ under est), "good" (fits and 15-40% under), "fair", "overpriced", or "nomatch" (doesn't fit the hunt). why: one specific sentence using real knowledge (model, specs vs. what they own, maker, era, rarity, demand). flags: short risk notes such as "may be locked", "for parts", "fake risk", "no size given"; empty if none. If a title has no price field, read the price from the title text and include it as "price".
+For each listing: match (0-100, how well it fits the hunt), est (typical used resale price for this exact item and condition, in the listing currency, AUD unless stated, based on the Australian second-hand market where you can, number), verdict: "steal" (fits and 40%+ under est), "good" (fits and 15-40% under), "fair", "overpriced", or "nomatch" (doesn't fit the hunt). why: one specific sentence on what is good about it, using real knowledge (model, specs vs. what they own, maker, era, rarity, demand, price vs. market). bad: one specific sentence on its downsides or risks (condition, price, missing info, fake risk), or "" if none. flags: short risk notes such as "may be locked", "for parts", "fake risk", "no size given"; empty if none. If a title has no price field, read the price from the title text and include it as "price".
 Listings: ${JSON.stringify(rows)}
-Return only a JSON array: [{"id","match","est","verdict","why","flags","price"?}]`,{modelTier:'default'});
-   (Array.isArray(r)?r:[]).forEach(o=>{const x=S.listings[String(o.id)];if(!x)return;if(x.price==null&&+o.price)x.price=+o.price;x.scores=x.scores||{};x.scores[hid]={match:+o.match||0,est:+o.est||null,verdict:RANK[o.verdict]!=null?o.verdict:'fair',why:String(o.why||''),flags:Array.isArray(o.flags)?o.flags.map(String).slice(0,4):[]}});
+Return only a JSON array: [{"id","match","est","verdict","why","bad","flags","price"?}]`,{modelTier:'default'});
+   (Array.isArray(r)?r:[]).forEach(o=>{const x=S.listings[String(o.id)];if(!x)return;if(x.price==null&&+o.price)x.price=+o.price;x.scores=x.scores||{};x.scores[hid]={match:+o.match||0,est:+o.est||null,verdict:RANK[o.verdict]!=null?o.verdict:'fair',why:String(o.why||''),bad:String(o.bad||''),flags:Array.isArray(o.flags)?o.flags.map(String).slice(0,4):[]}});
    for(const x of batch)await put('listings',x.id,x);
    done+=batch.length;render();
   }
