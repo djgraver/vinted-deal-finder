@@ -1,13 +1,15 @@
 // Daily Vinted check: search every hunt, score what's new, write data/listings.json, push.
 // Read only. Signed out. Stops at the first sign of a block.
-// Options: --from <file> use saved search results instead of searching; --no-push.
+// Options: --again run again the same day; --only <hunt id>; --no-push; --from <file> use saved search results instead of searching.
 import {execFile, execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+// The scheduled job runs an installed copy of this file and only takes data from the repo, so a push can't change what runs.
+const ROOT = process.env.VINTED_REPO || path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HUNTS = path.join(ROOT, 'data/hunts.json'), API = 'repos/djgraver/vinted-deal-finder/contents/data/hunts.json';
 const OUT = path.join(ROOT, 'data/listings.json');
 const STATE = path.join(os.homedir(), '.local/state/vinted-deal-finder');
 const SEEN = path.join(STATE, 'seen.json');
@@ -22,9 +24,44 @@ const git = (...a) => execFileSync('git', ['-C', ROOT, '-c', 'user.name=Claude',
 const today = t => new Intl.DateTimeFormat('en-CA', {timeZone: 'Australia/Hobart'}).format(t);
 class Blocked extends Error {}
 
-const hunts = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/defaults.json'), 'utf8'));
-const extra = JSON.parse(fs.readFileSync(path.join(ROOT, 'daily/extra-searches.json'), 'utf8'));
-const jobs = hunts.flatMap(h => [...h.searches.map(s => [h.id, s.search_text, s.price_to || 5000]), ...(extra[h.id] || []).map(s => [h.id, ...s])]);
+const STARTERS = ['dphone', 'dhifi', 'daudio', 'dshoes', 'dgpu', 'dpc'], MAX_SEARCHES = 120;
+let hunts = [], jobs = [];
+
+/* hunts: the site edits data/hunts.json too, so change it through GitHub with its version, never by a local commit */
+const str = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const okHunts = o => (Array.isArray(o?.hunts) ? o.hunts : []).filter(h => h && /^[a-z0-9]{1,40}$/i.test(h.id) && h.text);
+const gh = (args, input) => execFileSync('gh', ['api', ...args], {encoding: 'utf8', input, maxBuffer: 2e7, stdio: ['pipe', 'pipe', 'pipe']});
+function saveHunts(change) {
+  for (let i = 0; ; i++) {
+    const f = JSON.parse(gh([API])), o = JSON.parse(Buffer.from(f.content, 'base64').toString('utf8'));
+    change(o.hunts);
+    try { gh(['-X', 'PUT', API, '--input', '-'], JSON.stringify({message: 'plan new hunt', sha: f.sha, content: Buffer.from(JSON.stringify(o, null, 1) + '\n').toString('base64'), committer: {name: 'Claude', email: 'noreply@anthropic.com'}, author: {name: 'Claude', email: 'noreply@anthropic.com'}})); return }
+    catch (e) { if (i > 3 || !/409|422/.test(String(e.stderr))) throw new Error('could not save hunts: ' + String(e.stderr || e.message).slice(0, 200)) }
+  }
+}
+const cleanSearches = l => (Array.isArray(l) ? l : []).map(s => ({label: str(s?.label || s?.search_text, 60), search_text: str(s?.search_text, 80), price_to: +s?.price_to > 0 ? Math.round(+s.price_to) : null})).filter(s => s.search_text);
+async function planHunts(push) {
+  hunts = okHunts(JSON.parse(fs.readFileSync(HUNTS, 'utf8')));
+  const plans = {};
+  for (const h of hunts.filter(h => h.pending || !h.searches?.length)) {
+    try {
+      const [r] = await ask(`Turn this request into a plan for hunting deals on Vinted Australia. The buyer is in Australia and pays in AUD.
+Request: ${str(h.text, 1000)}
+Use real product knowledge: name the models worth buying and typical used AUD prices. If they own something, name what clearly beats it.
+Return a JSON array with one object: [{"name": short title, max 6 words, "summary": one or two sentences on what counts as a win, "criteria": [3-6 concrete judging rules], "searches": [4-8 of {"label": short, "search_text": what to type in Vinted search, "price_to": number or null}]}]`);
+      const p = {name: str(r?.name, 60) || h.name, summary: str(r?.summary, 400), criteria: (Array.isArray(r?.criteria) ? r.criteria : []).map(c => str(c, 300)).slice(0, 6), searches: cleanSearches(r?.searches).slice(0, 8)};
+      if (p.searches.length) { plans[h.id] = p; log('planned hunt', p.name) }
+    } catch (e) { log('could not plan', h.id, e.message) }
+  }
+  const apply = l => { for (const h of l) if (plans[h.id]) { Object.assign(h, plans[h.id]); delete h.pending } };
+  if (Object.keys(plans).length) {
+    apply(hunts);
+    if (push) { saveHunts(apply); git('pull', '-q', '--rebase', '--autostash') } else save(HUNTS, JSON.stringify({hunts}, null, 1) + '\n');
+  }
+  hunts = hunts.map(h => ({...h, searches: cleanSearches(h.searches).slice(0, 12)})).filter(h => h.searches.length);
+  jobs = hunts.flatMap(h => h.searches.map(s => [h.id, s.search_text, s.price_to || 5000]));
+  if (jobs.length > MAX_SEARCHES) { log('too many searches, running the first', MAX_SEARCHES, 'of', jobs.length); jobs = jobs.slice(0, MAX_SEARCHES) }
+}
 
 /* collecting */
 function call(op, args, tries = 1) {
@@ -110,33 +147,47 @@ async function main() {
     if (push) { git('pull', '-q', '--rebase', '--autostash'); git('push', '-q'); log('pushed') }
   };
   if (push) git('pull', '-q', '--rebase', '--autostash');
+  const only = arg('--only');
   const old = readJson(OUT, {updated: 0, listings: []});
   // A retry after a failed push only needs to push.
-  if (today(old.updated) === today(now) && !arg('--from') && !process.argv.includes('--again')) { log('already collected today'); return publish() }
+  if (today(old.updated) === today(now) && !arg('--from') && !only && !process.argv.includes('--again')) { log('already collected today'); return publish() }
 
+  await planHunts(push);
+  if (only) jobs = jobs.filter(j => j[0] === only);
+  if (!jobs.length) throw new Error('no hunts to run');
+  const ids = new Set(hunts.map(h => h.id));
   const seen = readJson(SEEN, {}), {found, full} = await collect();
   if (!Object.keys(found).length) throw new Error('no listings came back');
   const kept = Object.fromEntries(old.listings.map(x => [x.id, x]));
   for (const [id, x] of Object.entries(kept)) {
+    if (!ids.has(x.hunt)) { delete kept[id]; continue }
     const f = found[id];
+    if (only && !f) continue;
     // Gone from a search that showed everything means sold or removed. Busy searches only show the newest, so give those 4 days.
     if (!f) { if (full && (!full[x.hunt] || now - x.last > 4 * DAY)) delete kept[id]; continue }
     if (f.price !== x.price) { delete kept[id]; delete seen[id] } else Object.assign(x, {last: now, likes: f.likes, title: f.title, cond: f.cond});
   }
-  const todo = Object.values(found).filter(x => !(seen[x.id] && seen[x.id].p === x.price));
+  for (const x of Object.values(found)) if (seen[x.id] && seen[x.id].p !== x.price) delete seen[x.id];
+  for (const s of Object.values(seen)) s.h ??= STARTERS;
+  const fresh = (x, hid) => !seen[x.id]?.h.includes(hid);
+  const todo = Object.values(found).filter(x => x.hunts.some(h => fresh(x, h)));
   log('found', Object.keys(found).length, 'new or repriced', todo.length);
 
-  const by = Object.fromEntries(hunts.map(h => [h.id, h])), got = {}, bad = new Set(), rank = {steal: 4, good: 3, fair: 2, overpriced: 1, nomatch: 0};
+  const got = {}, bad = new Set(), rank = {steal: 4, good: 3, fair: 2, overpriced: 1, nomatch: 0};
   const row = x => ({id: x.id, title: x.title, brand: x.brand, size: x.size, condition: x.cond, price: x.price});
   const tasks = [];
-  for (const h of hunts) { const l = todo.filter(x => x.hunts.includes(h.id)); for (let i = 0; i < l.length; i += 100) { const b = l.slice(i, i + 100); tasks.push(async () => {
-    let res; try { res = await ask(prompt(h, b.map(row))) } catch (e) { b.forEach(x => bad.add(x.id)); throw e }
+  for (const h of hunts) { const l = todo.filter(x => x.hunts.includes(h.id) && fresh(x, h.id)); for (let i = 0; i < l.length; i += 100) { const b = l.slice(i, i + 100); tasks.push(async () => {
+    let res; try { res = await ask(prompt(h, b.map(row))) } catch (e) { b.forEach(x => bad.add(x.id + h.id)); throw e }
     for (const o of res) { const x = b.find(x => x.id === String(o.id)); if (!x) continue; const s = toScore(o, x, false); if (s.verdict !== 'nomatch' && (!got[x.id] || rank[s.verdict] > rank[got[x.id].s.verdict])) got[x.id] = {h: h.id, s} }
     log(h.name, b.length, 'judged');
   }) } }
   const fails = await pool(tasks, 3);
   if (tasks.length && fails === tasks.length) throw new Error('Claude scoring failed for everything');
-  for (const x of todo) { if (bad.has(x.id)) continue; seen[x.id] = {p: x.price, t: now}; const g = got[x.id]; if (g) { const {hunts: _, ...v} = x; kept[x.id] = {...v, hunt: g.h, at: now, last: now, scores: {[g.h]: g.s}} } }
+  for (const x of todo) {
+    const judged = x.hunts.filter(h => fresh(x, h) && !bad.has(x.id + h)), g = got[x.id], k = kept[x.id];
+    if (judged.length) seen[x.id] = {p: x.price, t: now, h: [...(seen[x.id]?.h || []), ...judged]};
+    if (g && (!k || rank[g.s.verdict] > rank[k.scores[k.hunt].verdict])) { const {hunts: _, ...v} = x; kept[x.id] = {...v, hunt: g.h, at: k?.at || now, last: now, scores: {[g.h]: g.s}} }
+  }
   for (const id in found) if (seen[id]) seen[id].t = now;
   for (const id in seen) if (now - seen[id].t > 45 * DAY) delete seen[id];
 
@@ -155,7 +206,7 @@ async function main() {
   }) } }
   await pool(t2, 3);
   const listings = Object.values(kept).filter(x => x.scores[x.hunt].verdict !== 'nomatch').sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
-  save(OUT, '{"updated":' + now + ',"searched":' + Object.keys(found).length + ',"listings":[\n' + listings.map(x => JSON.stringify(x)).join(',\n') + '\n]}\n');
+  save(OUT, '{"updated":' + (only ? old.updated : now) + ',"searched":' + (only ? old.searched : Object.keys(found).length) + ',"listings":[\n' + listings.map(x => JSON.stringify(x)).join(',\n') + '\n]}\n');
   save(SEEN, JSON.stringify(seen));
   log('published set', listings.length, 'deals', listings.filter(deal).length, 'descriptions read', Object.keys(desc).length);
   publish();

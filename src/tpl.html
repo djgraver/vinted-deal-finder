@@ -90,6 +90,13 @@ a.chip:hover{border-color:var(--ink)}
 <div class="row mt"><button class="b" id="hAdd">Create hunt</button><span class="mute" id="hMsg">Claude turns this into searches and judging rules.</span></div>
 <div class="chips mt" id="hEx"></div>
 </div>
+<div class="panel mt" id="ghPanel" hidden>
+<h3 style="font-size:20px" id="ghHead">Connect this browser</h3>
+<p class="mute" id="ghText"></p>
+<div id="ghForm"><label for="ghTok">GitHub token</label><input id="ghTok" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+<div class="row mt"><button class="b sm" id="ghGo">Connect</button><a class="chip" id="ghNew" target="_blank" rel="noopener">Create a token ↗</a></div></div>
+<div class="row" id="ghOn" hidden><button class="b alt sm" id="ghOff">Disconnect this browser</button></div>
+</div>
 </div>
 <div><h2 style="font-size:28px">Your hunts</h2><div id="hList"></div></div>
 </div>
@@ -168,6 +175,44 @@ const LS='vdf1';
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify({...S,listings:Object.fromEntries(Object.entries(S.listings).filter(([,x])=>!x.pub))}))}catch(e){}}
 /* daily results published with the page: shown to everyone, never written over what this browser saved */
 let daily=null;
+/* hunts are shared through data/hunts.json in the repo. Anyone can read them; saving needs a token kept only in this browser */
+const GH='https://api.github.com/repos/djgraver/vinted-deal-finder/',HF='contents/data/hunts.json';
+const lg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},ls=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const token=()=>lg('vdfToken')||'';
+const okHunts=o=>(o&&Array.isArray(o.hunts)?o.hunts:[]).filter(h=>h&&/^[a-z0-9]{1,40}$/i.test(h.id)&&h.text);
+const strHunt=h=>{const{local,...o}=h;return o};
+async function gh(path,opt={},tok=token()){
+ const r=await fetch(GH+path,{cache:'no-store',...opt,headers:{accept:'application/vnd.github+json',...(tok?{authorization:'Bearer '+tok}:{})}});
+ if(!r.ok){const e=new Error(r.status===401?'GitHub did not accept the token. It may have expired':r.status===403||r.status===404?'the token cannot write to this repo':'GitHub answered '+r.status);e.status=r.status;throw e}
+ return r.json()}
+const dec=f=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\s/g,'')),c=>c.charCodeAt(0))));
+const enc=o=>{let b='';for(const c of new TextEncoder().encode(JSON.stringify(o,null,1)+'\n'))b+=String.fromCharCode(c);return btoa(b)};
+/* read the newest version, change it, save it; if something else saved first, start again from theirs */
+async function saveShared(change,message){
+ for(let i=0;;i++){const f=await gh(HF),o=dec(f),before=JSON.stringify(o.hunts);o.hunts=change(okHunts(o));
+  if(JSON.stringify(o.hunts)===before){adopt(o.hunts);return}
+  try{await gh(HF,{method:'PUT',body:JSON.stringify({message,sha:f.sha,content:enc(o)})});adopt(o.hunts);return}
+  catch(e){if(i>3||(e.status!==409&&e.status!==422))throw e;await new Promise(r=>setTimeout(r,400*(i+1)))}}
+}
+/* shared hunts win; hunts that were never shared stay, marked local, until this browser is connected */
+function adopt(shared){
+ let known=[];try{known=JSON.parse(lg('vdfKnown')||'[]')}catch(e){}
+ const ids=new Set(shared.map(h=>h.id)),skip=new Set([...known,...DEF.map(h=>h.id)]);
+ const mine=S.hunts.filter(h=>!ids.has(h.id)&&!skip.has(h.id)).map(h=>({...h,local:true}));
+ S.hunts=[...shared.map(strHunt),...mine];ls('vdfKnown',JSON.stringify([...new Set([...known,...ids])]));lsSave()}
+const addLocal=l=>{const ids=new Set(l.map(h=>h.id));return[...l,...S.hunts.filter(h=>h.local&&!ids.has(h.id)).map(strHunt)]};
+async function loadShared(){
+ let o=null;
+ try{o=dec(await gh(HF))}catch(e){if(token()&&e.status===401)say('GitHub did not accept the saved token. Connect this browser again on the Hunts tab.',8000);
+  try{const r=await fetch('data/hunts.json',{cache:'no-cache'});if(r.ok)o=await r.json()}catch(e){}}
+ if(!o)return;adopt(okHunts(o));
+ if(token()&&S.hunts.some(h=>h.local))try{await saveShared(addLocal,'add hunts')}catch(e){say('Could not save your hunts: '+e.message,7000)}
+}
+function renderGh(){
+ $('#ghPanel').hidden=!!db;if(db)return;const on=!!token(),n=S.hunts.filter(h=>h.local).length;
+ $('#ghHead').textContent=on?'This browser is connected':'Connect this browser';$('#ghForm').hidden=on;$('#ghOn').hidden=!on;
+ $('#ghText').textContent=on?'Hunts you add or delete here are saved for every browser and used by the daily check. They are public.'
+  :'You can see the shared hunts here. To add or delete them, paste a GitHub token that can write to this site\'s repo. It stays in this browser.'+(n?` ${n} hunt${n>1?'s':''} saved only in this browser will be shared when you connect.`:'')}
 async function loadDaily(){
  try{const r=await fetch('data/listings.json',{cache:'no-cache'});if(!r.ok)return;const o=await r.json();
   daily={updated:+o.updated||0,searched:+o.searched||0};
@@ -194,16 +239,17 @@ const vsearch=(s)=>{const d=(S.settings.dom||'www.vinted.com.au').replace(/^http
 
 /* render */
 function render(){
+ renderGh();
  const L=Object.values(S.listings);
  $('#sH').textContent=S.hunts.length;$('#sL').textContent=L.length;
  $('#sS').textContent=L.filter(x=>Object.values(x.scores||{}).some(s=>s.verdict==='steal')).length;
  $('#hList').innerHTML=S.hunts.length?S.hunts.map(h=>{
   const n=L.filter(x=>x.hunt===h.id).length,sc=L.filter(x=>x.hunt===h.id&&x.scores&&x.scores[h.id]).length;
-  return `<div class="hunt"><h3>${esc(h.name)}</h3><p class="mute" style="margin:6px 0">${esc(h.text)}</p>
+  return `<div class="hunt"><h3>${esc(h.name)}${h.local?' <span class="chip">Only in this browser</span>':h.pending?' <span class="chip">Waiting for the daily check</span>':''}</h3><p class="mute" style="margin:6px 0">${esc(h.text)}</p>
   ${h.summary?`<p style="margin:6px 0">${esc(h.summary)}</p>`:''}
   ${(h.criteria||[]).length?`<ul>${h.criteria.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}
   <div class="chips">${(h.searches||[]).map(s=>`<a class="chip" href="${esc(vsearch(s))}" target="_blank" rel="noopener">${esc(s.label||s.search_text)}${s.price_to?' · under '+esc(s.price_to):''} ↗</a>`).join('')}</div>
-  <div class="row"><span class="mute">${n} listings, ${sc} scored</span><button class="b alt sm" data-sc="${esc(h.id)}">Score now</button><button class="b alt sm" data-del="${esc(h.id)}">Delete</button></div></div>`}).join('')
+  <div class="row"><span class="mute">${n} listings, ${sc} scored</span>${sample||db?`<button class="b alt sm" data-sc="${esc(h.id)}">Score now</button>`:''}<button class="b alt sm" data-del="${esc(h.id)}">Delete</button></div></div>`}).join('')
   :`<div class="empty">No hunts yet. Describe one on the left, or tap an example.</div>`;
  const opts=S.hunts.map(h=>`<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
  const keep=[$('#impHunt').value,$('#fHunt').value];
@@ -256,7 +302,16 @@ function renderPicks(){
 function need(){if(!sample){say('Asking Claude is not available in this view. Open the page on claude.ai while signed in.',6000);return false}if(busy){say('Claude is still working on the last request.');return false}return true}
 function handleErr(e){busy=false;if(e&&e.code==='rate_limited')say('Claude is rate limited right now. Try again in a few minutes.',7000);else if(e&&e.code==='not_granted')say('Asking Claude was not allowed.',6000);else say('Something went wrong: '+((e&&e.message)||e),7000);console.warn(e)}
 async function addHunt(text){
- if(!text.trim()||!need())return;busy=true;$('#hAdd').disabled=true;$('#hMsg').textContent='Claude is planning this hunt…';
+ if(!text.trim())return;
+ if(!db&&!sample){ /* the daily check plans it: name, rules and searches */
+  if(busy)return;busy=true;$('#hAdd').disabled=true;
+  const h={id:uid(),text:text.trim().slice(0,1000),name:text.trim().slice(0,60),at:Date.now(),summary:'',criteria:[],searches:[],pending:true,local:true};
+  S.hunts.push(h);lsSave();$('#hText').value='';
+  try{if(token()){await saveShared(addLocal,'add hunt');$('#hMsg').textContent='Hunt saved. The next daily check plans it and finds the first results.'}
+   else $('#hMsg').textContent='Saved in this browser only. Connect below to share it with the daily check.'}
+  catch(e){$('#hMsg').textContent='Saved in this browser only: '+e.message+'.'}
+  busy=false;$('#hAdd').disabled=false;render();return}
+ if(!need())return;busy=true;$('#hAdd').disabled=true;$('#hMsg').textContent='Claude is planning this hunt…';
  try{
   const r=await sample.json(`You are an expert second-hand buyer and product specialist helping someone hunt deals on Vinted (${S.settings.dom}). Turn their request into a hunt plan.
 Request: """${text}"""
@@ -329,8 +384,17 @@ $('#hEx').innerHTML=EX.map((e,i)=>`<button class="chip" data-ex="${i}" style="cu
 $('#hEx').onclick=e=>{const b=e.target.closest('[data-ex]');if(b){$('#hText').value=EX[b.dataset.ex];$('#hText').focus()}};
 $('#hList').onclick=async e=>{const s=e.target.closest('[data-sc]'),d=e.target.closest('[data-del]');
  if(s)scoreHunt(s.dataset.sc);
- if(d){if(d.dataset.armed){const id=d.dataset.del;S.hunts=S.hunts.filter(h=>h.id!==id);await del('hunts',id);const gone=Object.values(S.listings).filter(x=>x.hunt===id);for(const x of gone){delete S.listings[x.id];await del('listings',x.id)}render();say('Hunt deleted.')}else{d.dataset.armed=1;d.textContent='Tap again to delete';setTimeout(()=>{if(d.isConnected){delete d.dataset.armed;d.textContent='Delete'}},4000)}}};
+ if(d){if(d.dataset.armed){const id=d.dataset.del,hh=S.hunts.find(h=>h.id===id);
+  if(!db&&hh&&!hh.local){if(!token()){say('Connect this browser first: this hunt is shared.',5000);render();return}
+   d.disabled=true;try{await saveShared(l=>l.filter(h=>h.id!==id),'delete hunt')}catch(e){say('Could not delete it: '+e.message,7000);render();return}}
+  S.hunts=S.hunts.filter(h=>h.id!==id);await del('hunts',id);const gone=Object.values(S.listings).filter(x=>x.hunt===id);for(const x of gone){delete S.listings[x.id];await del('listings',x.id)}render();say('Hunt deleted.')}else{d.dataset.armed=1;d.textContent='Tap again to delete';setTimeout(()=>{if(d.isConnected){delete d.dataset.armed;d.textContent='Delete'}},4000)}}};
 $('#impGo').onclick=doImport;
+$('#ghNew').href='https://github.com/settings/personal-access-tokens/new?'+new URLSearchParams({name:'Vinted deal finder hunts',description:'Lets the deal finder page save hunts',target_name:'djgraver',expires_in:'365',contents:'write'});
+$('#ghGo').onclick=async()=>{const t=$('#ghTok').value.trim();if(!t)return;$('#ghGo').disabled=true;
+ try{await gh('git/blobs',{method:'POST',body:JSON.stringify({content:'ok',encoding:'utf-8'})},t);ls('vdfToken',t);$('#ghTok').value='';await saveShared(addLocal,'add hunts');say('Connected. Hunts now save everywhere.')}
+ catch(e){say('Could not connect: '+e.message+'.',8000)}
+ $('#ghGo').disabled=false;render()};
+$('#ghOff').onclick=()=>{ls('vdfToken',null);render();say('Disconnected. The token still exists on GitHub until you delete it there.',6000)};
 $('#impToggle').onclick=()=>{const p=$('#impPanel'),open=p.hidden;p.hidden=!open;$('#impToggle').setAttribute('aria-expanded',open);$('#impToggle').textContent=open?'Close':'Add listings';if(open)$('#imp').focus()};
 ['#fHunt','#fSort','#fMin'].forEach(s=>$(s).onchange=renderDeals);$('#fQ').oninput=renderDeals;
 $('#unscored').onclick=e=>{if(e.target.id==='scoreUn'){const hf=$('#fHunt').value;const hs=hf?[hf]:[...new Set(Object.values(S.listings).filter(x=>!scoreOf(x)).map(x=>x.hunt))];(async()=>{for(const h of hs){await scoreHunt(h);}})()}};
@@ -345,11 +409,12 @@ render();
  const to=setTimeout(()=>say('Still connecting to saved data…',3000),10000);
  try{db=await claude.use('db')}catch(e){db=null}
  try{await load()}catch(e){console.warn(e);say('Could not load saved data.',5000)}
- clearTimeout(to);await loadDaily();
+ clearTimeout(to);if(!db)await loadShared();await loadDaily();
  $('#storeNote').textContent=db?'Hunts and listings are saved to your account, so they follow you between devices.':'Saved in this browser only.';
  render();
  try{sample=await claude.use('sample');if(sample){const lim=await sample.limits();if(lim&&lim.webSearch)$('#wsWrap').hidden=false}}catch(e){sample=null}
- if(!sample){$('#hMsg').textContent='The starter hunts are checked and scored daily. Scoring your own hunts only works when this page is opened on claude.ai.';$('#storeNote').textContent='Your own hunts and listings are saved in this browser only. Daily results come with the page. Claude scoring and Picks only work in the claude.ai version of this page.'}
+ render();
+ if(!sample){$('#hMsg').textContent='The next daily check turns this into searches and judging rules, then finds results.';$('#storeNote').textContent='Hunts are shared between browsers. Listings you grab yourself are saved in this browser only. Claude scoring and Picks only work in the claude.ai version of this page.'}
 })();
 }
 </script>

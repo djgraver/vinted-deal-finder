@@ -1,0 +1,340 @@
+{
+ "hunts": [
+  {
+   "at": 1,
+   "criteria": [
+    "Counts as a big upgrade: Galaxy S22/S22+/S23/S23 FE/S24, Pixel 7/7 Pro/8/8 Pro, OnePlus 11/12, Galaxy A55 only if very cheap",
+    "Not an upgrade: A-series below A54, S20 FE 4G, older Pixels (6a and below), budget Moto/Oppo/Realme",
+    "Prefer 128GB+, unlocked, good battery; screen burn-in or cracked back is a big discount, not a dealbreaker",
+    "Rough used AUD guide: S22 $300-380, S23 $450-550, Pixel 7 $280-340, Pixel 7 Pro $380-450, Pixel 8 $420-500",
+    "Flag: locked, blacklisted, 'no returns' with no IMEI, parts only"
+   ],
+   "name": "Phone upgrade from Galaxy A33",
+   "searches": [
+    {
+     "label": "Galaxy S23",
+     "price_to": 450,
+     "search_text": "samsung galaxy s23"
+    },
+    {
+     "label": "Galaxy S22",
+     "price_to": 320,
+     "search_text": "samsung galaxy s22"
+    },
+    {
+     "label": "Pixel 7 Pro",
+     "price_to": 380,
+     "search_text": "pixel 7 pro"
+    },
+    {
+     "label": "Pixel 8",
+     "price_to": 420,
+     "search_text": "google pixel 8"
+    },
+    {
+     "label": "Pixel 7",
+     "price_to": 280,
+     "search_text": "google pixel 7"
+    },
+    {
+     "label": "OnePlus 11",
+     "price_to": 400,
+     "search_text": "oneplus 11"
+    },
+    {
+     "label": "Any Samsung flagship",
+     "price_to": 350,
+     "search_text": "samsung galaxy s"
+    },
+    {
+     "label": "galaxy s24",
+     "search_text": "galaxy s24",
+     "price_to": 500
+    }
+   ],
+   "summary": "A real jump over the A33 (Exynos 1280, 6GB RAM): flagship chip, much better camera, ideally 120Hz and still getting updates. Win = clear upgrade at 20%+ under typical used AUD price.",
+   "text": "My phone is a Samsung A33 and I would like to replace it with a significant Android upgrade, but cheaply",
+   "id": "dphone"
+  },
+  {
+   "at": 2,
+   "criteria": [
+    "High value makers: Nakamichi, Marantz (70s receivers), Sansui, Pioneer SX series, Technics (SL-1200, RS tape decks), Akai GX, Revox, TEAC, Sony TC-K, Yamaha CR",
+    "Rare or rising: Sony Walkman WM-D6C/Pro, Nakamichi Dragon/BX/CR, reel-to-reel, MiniDisc recorders, Aiwa/JVC boomboxes, valve gear",
+    "Sleeper signals: vague titles like 'old stereo', 'grandpa's tape player', misspellings (Nakamichi→'nakamici', Marantz→'marants')",
+    "'Untested' or 'powers on' is fine if cheap; belt and capstan issues are common fixes",
+    "Flag: missing parts, shipping-heavy items, untested at full price"
+   ],
+   "name": "Vintage hi-fi and analog oddities",
+   "searches": [
+    {
+     "label": "Tape deck",
+     "price_to": 150,
+     "search_text": "cassette deck"
+    },
+    {
+     "label": "Nakamichi",
+     "price_to": null,
+     "search_text": "nakamichi"
+    },
+    {
+     "label": "Vintage receiver",
+     "price_to": 250,
+     "search_text": "vintage receiver amplifier"
+    },
+    {
+     "label": "Walkman",
+     "price_to": 120,
+     "search_text": "sony walkman"
+    },
+    {
+     "label": "Reel to reel",
+     "price_to": null,
+     "search_text": "reel to reel"
+    },
+    {
+     "label": "Turntable",
+     "price_to": 400,
+     "search_text": "technics turntable"
+    },
+    {
+     "label": "Old stereo (sleepers)",
+     "price_to": 100,
+     "search_text": "old stereo"
+    },
+    {
+     "label": "MiniDisc",
+     "price_to": 150,
+     "search_text": "minidisc"
+    },
+    {
+     "label": "marantz",
+     "search_text": "marantz",
+     "price_to": 300
+    },
+    {
+     "label": "sansui",
+     "search_text": "sansui",
+     "price_to": 300
+    }
+   ],
+   "summary": "1970s-90s audio gear from respected makers, plus odd analog tech. Win = cheap working gear, or a sought-after model listed for a fraction of its value (often because the seller doesn't know what it is).",
+   "text": "I like vintage things like stereos, tape decks, and other analog oddities. Cheap, or rare and undervalued",
+   "id": "dhifi"
+  },
+  {
+   "at": 3,
+   "criteria": [
+    "Workhorse mics: Shure SM57/SM58/SM7B, Sennheiser MD421/e906, Rode NT1/NT1-A/NT5/NTG, AT2020/AT4040, Electro-Voice RE20, AKG C214/C414",
+    "Recorders and interfaces: Zoom H4n/H5/H6, Tascam DR-40/DR-05, Sony PCM, Focusrite Scarlett, Audient iD, MOTU, Universal Audio Volt",
+    "Also: headphones (Sennheiser HD600/650, ATH-M50x, Beyer DT770), mic preamps, vintage ribbon/dynamic mics",
+    "Fake risk is high on SM58/SM57 and SM7B at very low prices: flag suspiciously cheap ones",
+    "Rough used AUD guide: SM57 $90-120, SM7B $450-550, Rode NT1 $200-260, Zoom H5 $220-280"
+   ],
+   "name": "Recording mics and audio gear",
+   "searches": [
+    {
+     "label": "Shure",
+     "price_to": null,
+     "search_text": "shure microphone"
+    },
+    {
+     "label": "Rode",
+     "price_to": null,
+     "search_text": "rode microphone"
+    },
+    {
+     "label": "Condenser mic",
+     "price_to": 200,
+     "search_text": "condenser microphone"
+    },
+    {
+     "label": "Field recorder",
+     "price_to": 250,
+     "search_text": "zoom recorder"
+    },
+    {
+     "label": "Audio interface",
+     "price_to": 200,
+     "search_text": "audio interface"
+    },
+    {
+     "label": "Studio headphones",
+     "price_to": 180,
+     "search_text": "studio headphones"
+    },
+    {
+     "label": "Vintage mic",
+     "price_to": null,
+     "search_text": "vintage microphone"
+    },
+    {
+     "label": "sm7b",
+     "search_text": "sm7b",
+     "price_to": 400
+    }
+   ],
+   "summary": "Studio and field recording gear that holds value. Win = known workhorse models 25%+ under used AUD price, or quality gear listed vaguely.",
+   "text": "I do audio recording, so microphones and other audio items",
+   "id": "daudio"
+  },
+  {
+   "at": 4,
+   "criteria": [
+    "Size 8 to 9 (assume US/UK men's, about EU 41-43); flag listings with no size or women's sizing",
+    "Fits: Converse Chuck Taylor/Chuck 70 (white, parchment, or black), Vans Old Skool/Authentic, Adidas Stan Smith/Superstar/Samba, Nike Blazer/Air Force 1, Veja, New Balance 550/480, Common Projects, Novesta, Spring Court",
+    "Chuck 70 is worth more than standard Chucks; Common Projects and Veja hold value best",
+    "Condition: new or like new preferred; heavy yellowing or sole wear is a skip unless very cheap",
+    "Rough used AUD guide: Chuck 70 $50-80, AF1 $60-90, Stan Smith $40-70, Veja $70-110, Common Projects $150-250"
+   ],
+   "name": "White sneakers, size 8-9",
+   "searches": [
+    {
+     "label": "Converse Chuck 70",
+     "price_to": 70,
+     "search_text": "converse chuck 70"
+    },
+    {
+     "label": "Converse white",
+     "price_to": 50,
+     "search_text": "converse white"
+    },
+    {
+     "label": "White sneakers",
+     "price_to": 60,
+     "search_text": "white sneakers mens"
+    },
+    {
+     "label": "Stan Smith",
+     "price_to": 60,
+     "search_text": "stan smith"
+    },
+    {
+     "label": "Veja",
+     "price_to": 90,
+     "search_text": "veja"
+    },
+    {
+     "label": "Common Projects",
+     "price_to": 200,
+     "search_text": "common projects"
+    },
+    {
+     "label": "Air Force 1",
+     "price_to": 80,
+     "search_text": "air force 1 white"
+    }
+   ],
+   "summary": "Clean white or off-white low-key sneakers in size 8-9. Win = good condition and well under retail.",
+   "text": "Size 8 to 9 shoes, I'm looking for white sneakers, Converse, and similar",
+   "id": "dshoes"
+  },
+  {
+   "at": 5,
+   "criteria": [
+    "Decent upgrade: RTX 3060 Ti, 3070, 3070 Ti, 3080, 2080 Super/Ti, RX 6700 XT, 6750 XT, 6800, 6800 XT, RTX 4060 Ti, 4070, RX 7700 XT",
+    "Not worth it: GTX 1080, 1660 series, RTX 2060, 3050, RX 5600 XT, 6600 (too small a jump)",
+    "Plain RTX 3060 12GB is borderline: only if very cheap",
+    "Rough used AUD guide: 3060 Ti $300-350, 3070 $350-420, 6700 XT $320-380, 6800 $420-480, 3080 $550-650, 4070 $650-750",
+    "Flag: ex-mining with no proof of working, 'no display', missing power connector, LHR irrelevant"
+   ],
+   "name": "GPU upgrade from GTX 1070",
+   "searches": [
+    {
+     "label": "RTX 3070",
+     "price_to": 330,
+     "search_text": "rtx 3070"
+    },
+    {
+     "label": "RTX 3060 Ti",
+     "price_to": 270,
+     "search_text": "rtx 3060 ti"
+    },
+    {
+     "label": "RX 6700 XT",
+     "price_to": 290,
+     "search_text": "6700 xt"
+    },
+    {
+     "label": "RX 6800",
+     "price_to": 380,
+     "search_text": "rx 6800"
+    },
+    {
+     "label": "RTX 3080",
+     "price_to": 480,
+     "search_text": "rtx 3080"
+    },
+    {
+     "label": "Any graphics card",
+     "price_to": 350,
+     "search_text": "graphics card"
+    },
+    {
+     "label": "GPU (sleepers)",
+     "price_to": 300,
+     "search_text": "nvidia gpu"
+    },
+    {
+     "label": "rtx 4060 ti",
+     "search_text": "rtx 4060 ti",
+     "price_to": 420
+    },
+    {
+     "label": "2080 ti",
+     "search_text": "2080 ti",
+     "price_to": 330
+    },
+    {
+     "label": "rx 5700 xt",
+     "search_text": "rx 5700 xt",
+     "price_to": 250
+    }
+   ],
+   "summary": "A card that's at least about 50% faster than a GTX 1070 (or adds useful DLSS/RT), priced well under the used AUD market. Win = 25%+ under.",
+   "text": "The graphics card I have is a 1070, would take a decent upgrade for well under market price",
+   "id": "dgpu"
+  },
+  {
+   "at": 6,
+   "criteria": [
+    "Needs GPU at least 3060 Ti / 6700 XT class and CPU at least Ryzen 5 5600 / Intel i5-12400",
+    "Value it by parts: GPU + CPU + RAM (16GB+) + SSD + PSU + case; a deal is under about 80% of the parts total",
+    "Prefer listings that name the specs; vague 'gaming PC' listings with a photo of specs are often sleepers",
+    "Rough used AUD guide: 3060 Ti + 5600 system $700-850, 3070 + 5800X3D $1000-1200",
+    "Flag: no specs given, prebuilt with unknown PSU, pickup only far away, 'needs Windows key' is minor"
+   ],
+   "name": "Undervalued whole PC",
+   "searches": [
+    {
+     "label": "Gaming PC",
+     "price_to": 900,
+     "search_text": "gaming pc"
+    },
+    {
+     "label": "Desktop RTX",
+     "price_to": 1000,
+     "search_text": "pc rtx"
+    },
+    {
+     "label": "Ryzen PC",
+     "price_to": 900,
+     "search_text": "ryzen pc"
+    },
+    {
+     "label": "Gaming computer",
+     "price_to": 900,
+     "search_text": "gaming computer"
+    },
+    {
+     "label": "gaming pc rtx",
+     "search_text": "gaming pc rtx",
+     "price_to": 1300
+    }
+   ],
+   "summary": "A complete desktop that beats a GTX 1070 build on both GPU and CPU, priced at or below the value of its parts. Win = total price under what the main parts would sell for separately.",
+   "text": "Or a whole system upgrade, undervalued",
+   "id": "dpc"
+  }
+ ]
+}
