@@ -5,7 +5,7 @@ A single-page deal finder for Vinted Australia. You describe what you're hunting
 ## Two ways to run it
 
 - **On claude.ai (full version):** Claude scoring, Picks and synced storage all work there.
-- **GitHub Pages (this repo):** hunts, Vinted search links, the Grab bookmarklet, import and filtering all work. Data is kept in your browser's localStorage. Claude scoring and Picks need the claude.ai runtime and are switched off here.
+- **GitHub Pages (this repo):** hunts, Vinted search links, the Grab bookmarklet, import and filtering all work. Your own data is kept in your browser's localStorage, and the daily results load from `data/listings.json`. Claude scoring and Picks need the claude.ai runtime and are switched off here.
 
 ## Files
 
@@ -15,4 +15,11 @@ A single-page deal finder for Vinted Australia. You describe what you're hunting
 - `src/defaults.json`: the starter hunts.
 - `src/build.js`: run `node src/build.js` to rebuild `index.html`.
 
-The bookmarklet only reads search results. Nothing here buys, pays, or messages sellers.
+## Daily check
+
+`daily/run.mjs` runs once a day on a home computer. It searches Vinted signed out for each hunt in `src/defaults.json` plus `daily/extra-searches.json`, a few seconds apart, and stops if Vinted blocks it. Claude scores new or repriced listings, reads the descriptions of the best ones, and the results go to `data/listings.json`. Sold listings drop out.
+
+- `node daily/run.mjs --again`: run again the same day.
+- `node daily/run.mjs --no-push`: run without publishing.
+
+The bookmarklet and the daily check only read search results and listing pages. Nothing here buys, pays, or messages sellers.

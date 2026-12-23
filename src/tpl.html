@@ -98,7 +98,7 @@ a.chip:hover{border-color:var(--ink)}
 <section id="deals" hidden>
 <div class="toolbar">
 <div><label for="fHunt">Hunt</label><select id="fHunt"></select></div>
-<div><label for="fSort">Sort</label><select id="fSort"><option value="pct">Biggest discount</option><option value="match">Best match</option><option value="price">Lowest price</option><option value="new">Newest grabbed</option></select></div>
+<div><label for="fSort">Sort</label><select id="fSort"><option value="pct">Biggest discount</option><option value="match">Best match</option><option value="price">Lowest price</option><option value="new">Newest first</option></select></div>
 <div><label for="fMin">Show</label><select id="fMin"><option value="good">Steals and good deals</option><option value="fair">Everything that matches</option><option value="all">All listings</option></select></div>
 <div><label for="fQ">Search</label><input id="fQ" type="search" placeholder="Filter titles"></div>
 <div style="flex:0 0 auto"><button class="b alt" id="impToggle" aria-expanded="false" aria-controls="impPanel">Add listings</button></div>
@@ -108,6 +108,7 @@ a.chip:hover{border-color:var(--ink)}
 <textarea id="imp" placeholder="Click Grab on a Vinted search page, press Copy, then paste here."></textarea>
 <div class="row mt"><select id="impHunt" style="width:auto;flex:1 1 200px" aria-label="Hunt to file these under"></select><button class="b" id="impGo">Import and score</button></div>
 </div>
+<p class="mute" id="dayNote" hidden></p>
 <div class="row" id="unscored"></div>
 <div id="dList"></div>
 </section>
@@ -164,7 +165,16 @@ function say(t,ms=4000){st.textContent=t;st.style.display='block';clearTimeout(s
 
 /* storage: db when available, else this browser */
 const LS='vdf1';
-function lsSave(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({...S,listings:Object.fromEntries(Object.entries(S.listings).filter(([,x])=>!x.pub))}))}catch(e){}}
+/* daily results published with the page: shown to everyone, never written over what this browser saved */
+let daily=null;
+async function loadDaily(){
+ try{const r=await fetch('data/listings.json',{cache:'no-cache'});if(!r.ok)return;const o=await r.json();
+  daily={updated:+o.updated||0,searched:+o.searched||0};
+  for(const x of o.listings||[]){if(!x||!/^\d+$/.test(x.id)||!S.hunts.some(h=>h.id===x.hunt))continue;const mine=S.listings[x.id];
+   if(!mine)S.listings[x.id]={...x,pub:true};else if(!mine.pub&&mine.price===x.price)mine.scores={...x.scores,...mine.scores}}
+ }catch(e){}
+}
 async function put(col,id,obj){if(db){try{await db.doc(col+'/'+id).set(JSON.parse(JSON.stringify(obj)));return}catch(e){console.warn(e)}}lsSave()}
 async function del(col,id){if(db){try{await db.doc(col+'/'+id).delete();return}catch(e){console.warn(e)}}lsSave()}
 async function load(){
@@ -204,6 +214,7 @@ function render(){
  $('#dom').value=S.settings.dom||'';$('#me').value=S.settings.me||'';
 }
 const RANK={steal:4,good:3,fair:2,overpriced:1,nomatch:0};
+const isNew=x=>!!daily&&x.at===daily.updated;
 function scoreOf(x){return x.scores&&x.scores[x.hunt]}
 function dealRow(x,showHunt){
  const s=scoreOf(x)||{};const cur=x.cur||'AUD';const fmt=v=>v==null||v===''?'?':(cur?cur+' ':'')+(+v).toFixed(v%1?2:0);
@@ -211,13 +222,14 @@ function dealRow(x,showHunt){
  const u=safeUrl(x.url);const V={steal:'Steal',good:'Good deal',fair:'Fair price',overpriced:'Overpriced',nomatch:'No match'};
  const bad=s.bad||(s.flags||[]).map(f=>f.charAt(0).toUpperCase()+f.slice(1)).join('. ');
  const pc=pct==null?'':pct>0?`<span class="pct up">${pct}% under</span>`:pct<0?`<span class="pct down">${-pct}% over</span>`:`<span class="pct">At market</span>`;
- return `<div class="deal"><div class="dh"><div>${s.verdict?`<span class="v ${esc(s.verdict)}">${esc(V[s.verdict]||s.verdict)}</span>`:'<span class="v">Not scored</span>'}
+ return `<div class="deal"><div class="dh"><div>${s.verdict?`<span class="v ${esc(s.verdict)}">${esc(V[s.verdict]||s.verdict)}</span>`:'<span class="v">Not scored</span>'}${isNew(x)?' <span class="chip">New</span>':''}
  <div class="tt">${u?`<a class="t" href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title||'Untitled')}</a>`:`<span class="t">${esc(x.title)}</span>`}</div>
  <div class="mute">${esc([x.brand,x.size,x.cond,x.likes?x.likes+' likes':'',showHunt&&h?h.name:''].filter(Boolean).join(' · '))}</div></div>
  <div class="price">${pc}<b>${esc(fmt(x.price))}</b>${s.est?`<span class="mute">worth about ${esc(fmt(s.est))}</span>`:''}</div></div>
- ${s.why?`<p class="pro">${esc(s.why)}</p>`:''}${bad?`<p class="con">${esc(bad)}</p>`:''}</div>`;
+ ${s.why?`<p class="pro">${esc(s.why)}</p>`:''}${bad?`<p class="con">${esc(bad)}</p>`:''}${x.pub&&s.checked===false&&RANK[s.verdict]>=3?'<div class="mute" style="margin-top:8px">Scored from the title only. Read the description before buying.</div>':''}</div>`;
 }
 function renderDeals(){
+ const dn=$('#dayNote');dn.hidden=!daily;if(daily){const n=Object.values(S.listings).filter(x=>x.pub&&isNew(x)).length;dn.textContent=`Checked Vinted ${new Date(daily.updated).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}. ${n} matches new in that check. Prices leave out the buyer fee and postage.`}
  const hf=$('#fHunt').value,mn=$('#fMin').value,q=$('#fQ').value.toLowerCase(),so=$('#fSort').value;
  let L=Object.values(S.listings).filter(x=>(!hf||x.hunt===hf)&&(!q||(x.title||'').toLowerCase().includes(q)));
  const un=L.filter(x=>!scoreOf(x));
@@ -303,7 +315,7 @@ async function doImport(){
  const items=(o.items||[]).filter(x=>x&&x.id);if(!items.length){say('No listings in that paste.');return}
  const fresh=[];const now=Date.now();
  for(const it of items){const id=String(it.id).replace(/\D/g,'');if(!id)continue;const ex=S.listings[id];
-  const x={...(ex||{}),id,title:String(it.title||'').slice(0,300),brand:String(it.brand||''),size:String(it.size||''),cond:String(it.cond||''),price:it.price==null?(ex?ex.price:null):+it.price,cur:String(it.cur||''),url:safeUrl(it.url)||'',likes:+it.likes||0,seller:String(it.seller||''),hunt:hid,q:String(o.query||''),at:ex?ex.at:now};
+  const x={...(ex||{}),id,pub:undefined,title:String(it.title||'').slice(0,300),brand:String(it.brand||''),size:String(it.size||''),cond:String(it.cond||''),price:it.price==null?(ex?ex.price:null):+it.price,cur:String(it.cur||''),url:safeUrl(it.url)||'',likes:+it.likes||0,seller:String(it.seller||''),hunt:hid,q:String(o.query||''),at:ex?ex.at:now};
   if(ex&&ex.price!==x.price&&x.scores)delete x.scores[hid];
   S.listings[id]=x;fresh.push(x)}
  $('#imp').value='';$('#impPanel').hidden=true;$('#impToggle').textContent='Add listings';$('#impToggle').setAttribute('aria-expanded',false);say(`Imported ${fresh.length} listings. Saving…`,0);
@@ -333,11 +345,11 @@ render();
  const to=setTimeout(()=>say('Still connecting to saved data…',3000),10000);
  try{db=await claude.use('db')}catch(e){db=null}
  try{await load()}catch(e){console.warn(e);say('Could not load saved data.',5000)}
- clearTimeout(to);
+ clearTimeout(to);await loadDaily();
  $('#storeNote').textContent=db?'Hunts and listings are saved to your account, so they follow you between devices.':'Saved in this browser only.';
  render();
  try{sample=await claude.use('sample');if(sample){const lim=await sample.limits();if(lim&&lim.webSearch)$('#wsWrap').hidden=false}}catch(e){sample=null}
- if(!sample){$('#hMsg').textContent='Claude scoring only works when this page is opened on claude.ai. Here you can still use the hunts, search links and Grab.';$('#storeNote').textContent='Saved in this browser only. Claude scoring and Picks only work in the claude.ai version of this page.'}
+ if(!sample){$('#hMsg').textContent='The starter hunts are checked and scored daily. Scoring your own hunts only works when this page is opened on claude.ai.';$('#storeNote').textContent='Your own hunts and listings are saved in this browser only. Daily results come with the page. Claude scoring and Picks only work in the claude.ai version of this page.'}
 })();
 }
 </script>

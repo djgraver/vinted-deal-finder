@@ -1,0 +1,7 @@
+{
+  "dphone": [["galaxy s24", 500]],
+  "dgpu": [["rtx 4060 ti", 420], ["2080 ti", 330], ["rx 5700 xt", 250]],
+  "dpc": [["gaming pc rtx", 1300]],
+  "dhifi": [["marantz", 300], ["sansui", 300]],
+  "daudio": [["sm7b", 400]]
+}
