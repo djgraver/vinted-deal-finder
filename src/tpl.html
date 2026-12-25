@@ -272,7 +272,7 @@ function dealRow(x,showHunt){
  <div class="tt">${u?`<a class="t" href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title||'Untitled')}</a>`:`<span class="t">${esc(x.title)}</span>`}</div>
  <div class="mute">${esc([x.brand,x.size,x.cond,x.likes?x.likes+' likes':'',showHunt&&h?h.name:''].filter(Boolean).join(' · '))}</div></div>
  <div class="price">${pc}<b>${esc(fmt(x.price))}</b>${s.est?`<span class="mute">worth about ${esc(fmt(s.est))}</span>`:''}</div></div>
- ${s.why?`<p class="pro">${esc(s.why)}</p>`:''}${bad?`<p class="con">${esc(bad)}</p>`:''}${x.pub&&s.checked===false&&RANK[s.verdict]>=3?'<div class="mute" style="margin-top:8px">Scored from the title only. Read the description before buying.</div>':''}</div>`;
+ ${s.why?`<p class="pro">${esc(s.why)}</p>`:''}${bad?`<p class="con">${esc(bad)}</p>`:''}${x.pub&&s.checked===false?'<div class="mute" style="margin-top:8px">Scored from the title only. The description hasn\'t been read yet.</div>':''}</div>`;
 }
 function renderDeals(){
  const dn=$('#dayNote');dn.hidden=!daily;if(daily){const n=Object.values(S.listings).filter(x=>x.pub&&isNew(x)).length;dn.textContent=`Checked Vinted ${new Date(daily.updated).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}. ${n} matches new in that check. Prices leave out the buyer fee and postage.`}

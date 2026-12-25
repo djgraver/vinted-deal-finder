@@ -14,7 +14,7 @@ const OUT = path.join(ROOT, 'data/listings.json');
 const STATE = path.join(os.homedir(), '.local/state/vinted-deal-finder');
 const SEEN = path.join(STATE, 'seen.json');
 const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1] };
-const PAGE = 96, DAY = 864e5, CHECKS = 60, now = Date.now();
+const PAGE = 96, DAY = 864e5, CHECKS = 150, now = Date.now();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const pause = () => sleep(3500 + Math.random() * 2000);
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -127,15 +127,15 @@ const prompt = (h, rows, detail) => `Judge Vinted Australia listings for this hu
 Hunt: ${h.text}
 Win: ${h.summary}
 Rules: ${JSON.stringify(h.criteria)}
-${detail ? 'These looked like deals from the title. You now also have the description: correct the score where it changes things (cracks, faults, replicas, wrong size, accessory only, women\'s sizing). Return every listing.' : 'Return ONLY listings that are the actual thing hunted. Models named in the rules are examples: other worthwhile products of the same kind count too. Leave out everything else (cases, clothing, toys, accessories, wrong sizes, unrelated items): most will be left out.'}
-For each: est = typical used resale price in AUD in Australia for that exact item and condition (be conservative; if the model is unclear, assume a cheap one). why = one specific sentence on what is good. bad = one specific sentence on downsides or what to ask, or "". flags = up to 3 short risk notes. match = 0-100, how well it fits. nomatch = true if it doesn't fit the hunt.
+${detail ? 'These were first judged from the title alone. You now also have the description, so judge again from scratch: work out the exact model, specs, colour, size and condition from the title and description together, and price that. Watch for cracks, faults, replicas, wrong size, accessory only and women\'s sizing. Never say something is unknown or not stated, or tell the buyer to ask about it, if the title or description gives it. Return every listing.' : 'Return ONLY listings that are the actual thing hunted. Models named in the rules are examples: other worthwhile products of the same kind count too. Leave out everything else (cases, clothing, toys, accessories, wrong sizes, unrelated items): most will be left out. You only see titles here; descriptions are read later. If a title is too vague to tell the model but could well be the thing hunted, return it with unsure = true instead of leaving it out.'}
+For each: est = typical used resale price in AUD in Australia for that exact item and condition (be conservative; if the model is unclear, assume a cheap one). why = one specific sentence on what is good. bad = one specific sentence on downsides or what to ask, or "". flags = up to 3 short risk notes. match = 0-100, how well it fits. nomatch = true if it doesn't fit the hunt.${detail ? '' : ' unsure = true if the title does not pin down the model or another detail that decides the price or fit.'}
 Shoe sizes shown by Vinted are often women's; a UK or men's size in the text wins.
-Return a JSON array: [{"id","match","est","why","bad","flags","nomatch"}]
+Return a JSON array: [{"id","match","est","why","bad","flags","nomatch"${detail ? '' : ',"unsure"'}}]
 Listings: ${JSON.stringify(rows)}`;
 function toScore(o, x, checked) {
   const est = +o.est > 0 ? Math.round(+o.est) : null, r = est ? 1 - x.price / est : null, s = v => String(v ?? '').slice(0, 400);
   const verdict = o.nomatch ? 'nomatch' : r == null ? 'fair' : r >= .4 ? 'steal' : r >= .15 ? 'good' : r >= -.1 ? 'fair' : 'overpriced';
-  return {match: Math.max(0, Math.min(100, +o.match || 0)), est, verdict, why: s(o.why), bad: s(o.bad), flags: (Array.isArray(o.flags) ? o.flags : []).slice(0, 3).map(f => s(f).slice(0, 60)), checked};
+  return {match: Math.max(0, Math.min(100, +o.match || 0)), est, verdict, why: s(o.why), bad: s(o.bad), flags: (Array.isArray(o.flags) ? o.flags : []).slice(0, 3).map(f => s(f).slice(0, 60)), checked, ...(!checked && o.unsure === true && {unsure: true})};
 }
 async function pool(tasks, n) { let i = 0, fails = 0; await Promise.all(Array.from({length: n}, async () => { while (i < tasks.length) { try { await tasks[i++]() } catch (e) { fails++; log('scoring batch failed:', e.message) } } })); return fails }
 
@@ -191,13 +191,24 @@ async function main() {
   for (const id in found) if (seen[id]) seen[id].t = now;
   for (const id in seen) if (now - seen[id].t > 45 * DAY) delete seen[id];
 
-  // Read the descriptions of the best ones before calling them deals.
-  const pct = x => 1 - x.price / x.scores[x.hunt].est, deal = x => ['steal', 'good'].includes(x.scores[x.hunt].verdict);
-  const q = Object.values(kept).filter(x => deal(x) && !x.scores[x.hunt].checked && x.last === now).sort((a, b) => pct(b) - pct(a)).slice(0, CHECKS), desc = {};
+  // Read descriptions, then judge again with them: likely deals first, then titles too vague to price, then the rest.
+  // What doesn't fit under the limit waits for the next run.
+  const score = x => x.scores[x.hunt], pct = x => score(x).est ? 1 - x.price / score(x).est : -9, deal = x => ['steal', 'good'].includes(score(x).verdict);
+  const vague = x => score(x).unsure || /\b(unknown|unclear|unconfirmed|unspecified|unverified)\b|not (stated|specified|given|listed|named)/i.test([score(x).bad, ...(score(x).flags || [])].join(' '));
+  const turn = x => deal(x) ? 0 : vague(x) ? 1 : 2;
+  const unread = Object.values(kept).filter(x => !score(x).checked && !(score(x).tries >= 3) && x.last === now).sort((a, b) => turn(a) - turn(b) || pct(b) - pct(a));
+  const q = unread.slice(0, CHECKS), desc = {};
+  log('descriptions to read', q.length, 'left for next time', unread.length - q.length);
+  let misses = 0;
   for (const x of q) {
     const j = await call('getItem', {slug: x.url.split('/items/')[1]});
     if (['rate', 'blocked'].includes(j.class)) { log('stopped reading descriptions:', j.class); break }
-    const d = j.ok && j.data?.[0]?.description; if (d) desc[x.id] = d.slice(0, 900);
+    const d = j.ok && j.data?.[0]?.description;
+    if (d) { desc[x.id] = d.slice(0, 2500); misses = 0 }
+    else {
+      if (j.ok) score(x).tries = (score(x).tries || 0) + 1; // the seller may have written nothing, so don't retry forever
+      if (++misses >= 8) { log('stopped reading descriptions: 8 in a row came back empty'); break }
+    }
     await pause();
   }
   const t2 = [];

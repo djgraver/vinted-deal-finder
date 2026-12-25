@@ -17,7 +17,7 @@ A single-page deal finder for Vinted Australia. You describe what you're hunting
 
 ## Daily check
 
-`daily/run.mjs` runs once a day on a home computer. It searches Vinted signed out for each hunt in `data/hunts.json`, a few seconds apart, and stops if Vinted blocks it. Claude scores new or repriced listings, reads the descriptions of the best ones, and the results go to `data/listings.json`. Sold listings drop out.
+`daily/run.mjs` runs once a day on a home computer. It searches Vinted signed out for each hunt in `data/hunts.json`, a few seconds apart, and stops if Vinted blocks it. Claude sorts new or repriced listings by title, then reads up to 150 descriptions (likely deals first, then vague titles, then the rest) and scores those again with the description. Anything left over waits for the next run and is marked as scored from the title only. The results go to `data/listings.json`. Sold listings drop out.
 
 Hunts are shared: the page reads `data/hunts.json` and saves changes to it through the GitHub API, using a fine-grained token (this repo only, Contents: write) that stays in the browser. New hunts wait there until the daily check plans their searches. `src/defaults.json` is only the fallback.
 
