@@ -335,6 +335,53 @@
    "summary": "A complete desktop that beats a GTX 1070 build on both GPU and CPU, priced at or below the value of its parts. Win = total price under what the main parts would sell for separately.",
    "text": "Or a whole system upgrade, undervalued",
    "id": "dpc"
+  },
+  {
+   "at": 7,
+   "criteria": [
+    "Must be an actual Xbox Series X or Series S console. Leave out Xbox One, One S and One X (sellers mix up the names), 360, and games, controllers, headsets, stands, skins, faceplates, empty boxes",
+    "Rough used AUD guide, Dec 2026 (prices rose this year): Series X with disc drive $700-850, Series X Digital $600-750, Series S 1TB $520-620, Series S 512GB $420-500",
+    "Only significant deals count, 25%+ under used value. Set nomatch if a working console costs more than: Series X disc $560, Series X Digital $500, Series S 1TB $410, Series S 512GB $340",
+    "If the title doesn't say X or S, or the storage, assume the cheaper one. Extra controllers and good games add a little value",
+    "Missing controller or cables is a small discount. HDMI, disc drive or overheating faults are a big one; value those as parts",
+    "Flag: console banned from Xbox Live, still locked to the seller's account, no power-on photo, or a price so low it looks like a scam"
+   ],
+   "name": "Xbox Series X or S",
+   "searches": [
+    {
+     "label": "Series X console",
+     "price_to": 560,
+     "search_text": "xbox series x console"
+    },
+    {
+     "label": "Series X",
+     "price_to": 560,
+     "search_text": "xbox series x"
+    },
+    {
+     "label": "Series S console",
+     "price_to": 410,
+     "search_text": "xbox series s console"
+    },
+    {
+     "label": "Series S",
+     "price_to": 410,
+     "search_text": "xbox series s"
+    },
+    {
+     "label": "Any Xbox console (sleepers)",
+     "price_to": 560,
+     "search_text": "xbox console"
+    },
+    {
+     "label": "Xbox bundle",
+     "price_to": 560,
+     "search_text": "xbox bundle controller games"
+    }
+   ],
+   "summary": "A working Series X or Series S console, well under what they sell for used in Australia. Win = 25%+ under: a Series X for about $560 or less, or a 512GB Series S for about $340 or less.",
+   "text": "Xbox Series X or S for a significant deal",
+   "id": "dxbox"
   }
  ]
 }
